@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title th:text="${pkg != null ? pkg.title + ' - Chi Tiết Điểm Đến' : 'Chi Tiết Điểm Đến - AI Travel Planner'}">Chi Tiết Điểm Đến</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+  <link rel="stylesheet" th:href="@{/css/tokens.css}">
+  <link rel="stylesheet" th:href="@{/css/base.css}">
+  <link rel="stylesheet" th:href="@{/css/components.css}">
+  <link rel="stylesheet" th:href="@{/css/pages.css}">
+</head>
+<body>
+
+  <!-- Navbar -->
+  <header th:replace="~{layout/fragments :: navbar}"></header>
+
+  <main class="flex-grow-1 py-4">
+    <div class="container" id="detailsPageContainer">
+      
+      <!-- Loading Placeholder -->
+      <div id="detailsSkeleton" class="py-5 text-center">
+        <div class="spinner-border text-primary mb-3" role="status"></div>
+        <p class="text-muted">Đang tải thông tin chi tiết điểm đến...</p>
+      </div>
+
+      <!-- Main Destination Content (rendered by details.js) -->
+      <div id="detailsMainContent" class="d-none">
+        
+        <!-- Header Banner & Title -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+          <div>
+            <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-1 mb-2 fw-semibold" id="destCategoryBadge">Hot Tour</span>
+            <h1 class="display-6 fw-bold mb-1" id="destTitle">Tên điểm đến</h1>
+            <p class="text-muted mb-0"><i class="bi bi-geo-alt-fill text-danger me-1"></i><span id="destLocation">Vị trí</span></p>
+          </div>
+
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-danger rounded-pill px-3 py-2 fw-semibold" id="btnFavoriteDetail">
+              <i class="bi bi-heart me-1"></i> Yêu thích
+            </button>
+            <button type="button" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm" id="btnPlanAiForThis">
+              <i class="bi bi-magic me-1"></i> Tạo lịch trình AI
+            </button>
+          </div>
+        </div>
+
+        <!-- Gallery Grid -->
+        <div class="gallery-grid mb-4" id="destGallery">
+          <img src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80" alt="Main Photo">
+          <img src="https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=600&q=80" alt="Sub Photo 1">
+          <img src="https://images.unsplash.com/photo-1506929562872-bb421503ef21?auto=format&fit=crop&w=600&q=80" alt="Sub Photo 2">
+        </div>
+
+        <!-- Details Info Grid -->
+        <div class="row g-4 mb-5">
+          <div class="col-12 col-lg-8">
+            <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+              <h2 class="h5 fw-bold mb-3">Tổng quan về điểm đến</h2>
+              <p class="text-muted leading-relaxed" id="destDescription">
+                Mô tả chi tiết điểm đến sẽ được tải từ Backend...
+              </p>
+            </div>
+
+            <!-- Reviews Section -->
+            <div class="card border-0 shadow-sm rounded-4 p-4">
+              <div class="d-flex align-items-center justify-content-between mb-4">
+                <div>
+                  <h2 class="h5 fw-bold mb-0">Đánh giá từ du khách</h2>
+                  <span class="text-muted small" id="destRatingSummary"><i class="bi bi-star-fill text-warning me-1"></i>4.9 (320 đánh giá)</span>
+                </div>
+                <button type="button" class="btn btn-outline-primary rounded-pill btn-sm px-3" id="btnOpenAddReviewModal">
+                  <i class="bi bi-pencil-square me-1"></i> Viết đánh giá
+                </button>
+              </div>
+
+              <div id="reviewsContainer">
+                <!-- Reviews rendered dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Sidebar Pricing & Quick Info -->
+          <div class="col-12 col-lg-4">
+            <div class="card border-0 shadow-sm rounded-4 p-4 sticky-top" style="top: 100px;">
+              <div class="mb-3">
+                <span class="text-muted small d-block mb-1">Giá tham khảo từ</span>
+                <span class="display-6 fw-bold text-primary" id="destPrice">1,500,000</span> <span class="text-muted fs-6">VNĐ/khách</span>
+              </div>
+              <ul class="list-unstyled text-muted small mb-4">
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Lịch trình linh hoạt tùy chỉnh bởi AI</li>
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Hỗ trợ tư vấn 24/7 trực tuyến</li>
+                <li class="mb-2"><i class="bi bi-shield-check text-primary me-2"></i>Đảm bảo chất lượng & bảo mật</li>
+              </ul>
+              <button class="btn btn-primary w-100 rounded-pill py-3 fw-bold shadow-sm" id="btnBookNowAction">
+                Đặt chuyến đi ngay
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Add Review Modal Dialog -->
+  <div class="modal fade" id="addReviewModal" tabindex="-1" aria-labelledby="addReviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0 shadow-lg">
+        <div class="modal-header border-0 pb-0">
+          <h3 class="modal-title h5 fw-bold" id="addReviewModalLabel">Viết đánh giá điểm đến</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="addReviewForm">
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="reviewRating" class="form-label small fw-semibold">Số sao đánh giá</label>
+              <select id="reviewRating" class="form-select" required>
+                <option value="5">⭐⭐⭐⭐⭐ (5/5) - Rất tuyệt vời</option>
+                <option value="4">⭐⭐⭐⭐ (4/5) - Hài lòng</option>
+                <option value="3">⭐⭐⭐ (3/5) - Bình thường</option>
+                <option value="2">⭐⭐ (2/5) - Tệ</option>
+                <option value="1">⭐ (1/5) - Rất tệ</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label for="reviewComment" class="form-label small fw-semibold">Nội dung đánh giá</label>
+              <textarea id="reviewComment" class="form-control" rows="4" placeholder="Chia sẻ trải nghiệm chân thực của bạn..." required></textarea>
+            </div>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">Gửi đánh giá</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer th:replace="~{layout/fragments :: footer}"></footer>
+
+  <!-- AI Assistant Drawer Overlay -->
+  <div th:replace="~{layout/fragments :: aiDrawer}"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script th:src="@{/js/core/fetch-client.js}"></script>
+  <script th:src="@{/js/core/ai-session.js}"></script>
+  <script th:src="@{/js/core/auth-manager.js}"></script>
+  <script th:src="@{/js/components/toast.js}"></script>
+  <script th:src="@{/js/components/modal.js}"></script>
+  <script th:src="@{/js/components/navbar.js}"></script>
+  <script th:src="@{/js/components/ai-drawer.js}"></script>
+  <script th:src="@{/js/components/review-card.js}"></script>
+  <script th:src="@{/js/components/destination-card.js}"></script>
+  <script th:src="@{/js/pages/details.js}"></script>
+</body>
+</html>

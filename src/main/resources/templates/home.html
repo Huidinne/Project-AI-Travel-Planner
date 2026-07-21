@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>AITravelPlanner - Khám Phá Du Lịch Thông Minh Với AI</title>
+  <!-- Link tokens & base CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+  <link rel="stylesheet" th:href="@{/css/tokens.css}">
+  <link rel="stylesheet" th:href="@{/css/base.css}">
+  <link rel="stylesheet" th:href="@{/css/components.css}">
+  <link rel="stylesheet" th:href="@{/css/pages.css}">
+</head>
+<body>
+
+  <!-- Navbar -->
+  <header th:replace="~{layout/fragments :: navbar}"></header>
+
+  <!-- Main Content -->
+  <main class="flex-grow-1">
+    
+    <!-- Hero Section -->
+    <section class="hero-section text-center">
+      <div class="container d-flex flex-column align-items-center">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2 fw-semibold mb-3">
+          <i class="bi bi-sparkles me-1"></i> Trợ lý Lập kế hoạch Du lịch bằng AI
+        </span>
+        <h1 class="display-4 fw-extrabold text-white mb-3 max-w-75">
+          Khám Phá Thế Giới Theo Cách Riêng Của Bạn
+        </h1>
+        <p class="lead text-white-50 mb-4 max-w-50">
+          Chỉ cần gõ điểm đến hoặc sở thích, AI sẽ tạo riêng cho bạn lịch trình du lịch hoàn hảo trong vài giây.
+        </p>
+
+        <!-- Interactive AI Prompt Search Box -->
+        <div class="hero-search-box text-start">
+          <form id="heroAiForm">
+            <div class="row g-3 align-items-center">
+              <div class="col-12 col-md-5">
+                <label for="heroPromptInput" class="form-label text-muted small fw-semibold">Bạn muốn đi đâu & như thế nào?</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-transparent border-end-0 text-primary"><i class="bi bi-geo-alt-fill"></i></span>
+                  <input type="text" id="heroPromptInput" class="form-control border-start-0 ps-0" placeholder="Ví dụ: Du lịch Đà Nẵng 3 ngày 2 đêm..." required>
+                </div>
+              </div>
+
+              <div class="col-6 col-md-3">
+                <label for="heroBudgetSelect" class="form-label text-muted small fw-semibold">Ngân sách dự kiến</label>
+                <select id="heroBudgetSelect" class="form-select">
+                  <option value="">Tất cả mức giá</option>
+                  <option value="5000000">Dưới 5 triệu VNĐ</option>
+                  <option value="10000000">5 - 10 triệu VNĐ</option>
+                  <option value="20000000">10 - 20 triệu VNĐ</option>
+                  <option value="50000000">Trên 20 triệu VNĐ</option>
+                </select>
+              </div>
+
+              <div class="col-6 col-md-2">
+                <label for="heroDaysInput" class="form-label text-muted small fw-semibold">Số ngày đi</label>
+                <input type="number" id="heroDaysInput" class="form-control" value="3" min="1" max="14">
+              </div>
+
+              <div class="col-12 col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary rounded-pill w-100 py-2 fw-bold shadow">
+                  <i class="bi bi-magic me-1"></i> Tạo ngay
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Popular Category Pills Section -->
+    <section class="container mb-5">
+      <div class="d-flex align-items-center justify-content-between mb-4">
+        <div>
+          <h2 class="h3 fw-bold mb-1">Danh Mục Nổi Bật</h2>
+          <p class="text-muted mb-0">Lựa chọn chuyến đi theo phong cách du lịch ưa thích của bạn</p>
+        </div>
+        <a href="/search" class="btn btn-link text-decoration-none fw-semibold">Xem tất cả <i class="bi bi-arrow-right"></i></a>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2" id="categoryPillsContainer">
+        <!-- Categories loaded via home.js -->
+        <span class="category-pill active" data-category="">Tất cả điểm đến</span>
+        <span class="category-pill" data-category="Biển">Du lịch Biển</span>
+        <span class="category-pill" data-category="Văn hóa">Văn hóa & Di sản</span>
+        <span class="category-pill" data-category="Nghỉ dưỡng">Nghỉ dưỡng 5*</span>
+        <span class="category-pill" data-category="Sinh thái">Khám phá Thiên nhiên</span>
+      </div>
+    </section>
+
+    <!-- Featured Destinations Grid Section -->
+    <section class="container mb-5">
+      <div class="d-flex align-items-center justify-content-between mb-4">
+        <div>
+          <h2 class="h3 fw-bold mb-1">Điểm Đến Được Yêu Thích Nhất</h2>
+          <p class="text-muted mb-0">Những địa danh đẹp ngất ngây được cộng đồng bình chọn cao nhất</p>
+        </div>
+      </div>
+
+      <div class="row g-4" id="featuredDestinationsGrid">
+        <!-- Skeleton loading placeholders initially -->
+        <div class="col-12 col-md-6 col-lg-4"><div class="travel-card h-100"><div class="card-image-wrapper skeleton-box"></div><div class="card-body-content"><div class="skeleton-box mb-2" style="height: 16px; width: 60%;"></div><div class="skeleton-box mb-3" style="height: 24px; width: 85%;"></div></div></div></div>
+        <div class="col-12 col-md-6 col-lg-4"><div class="travel-card h-100"><div class="card-image-wrapper skeleton-box"></div><div class="card-body-content"><div class="skeleton-box mb-2" style="height: 16px; width: 60%;"></div><div class="skeleton-box mb-3" style="height: 24px; width: 85%;"></div></div></div></div>
+        <div class="col-12 col-md-6 col-lg-4"><div class="travel-card h-100"><div class="card-image-wrapper skeleton-box"></div><div class="card-body-content"><div class="skeleton-box mb-2" style="height: 16px; width: 60%;"></div><div class="skeleton-box mb-3" style="height: 24px; width: 85%;"></div></div></div></div>
+      </div>
+    </section>
+
+    <!-- Travel Guarantee Stats Counter Section -->
+    <section class="bg-white border-top border-bottom py-5 mb-5">
+      <div class="container">
+        <div class="row g-4 text-center">
+          <div class="col-6 col-md-3">
+            <h3 class="display-6 fw-bold text-primary mb-1">10,000+</h3>
+            <p class="text-muted mb-0 fw-medium">Lịch trình đã khởi tạo</p>
+          </div>
+          <div class="col-6 col-md-3">
+            <h3 class="display-6 fw-bold text-primary mb-1">500+</h3>
+            <p class="text-muted mb-0 fw-medium">Điểm đến khắp Việt Nam</p>
+          </div>
+          <div class="col-6 col-md-3">
+            <h3 class="display-6 fw-bold text-primary mb-1">4.9/5</h3>
+            <p class="text-muted mb-0 fw-medium">Đánh giá từ du khách</p>
+          </div>
+          <div class="col-6 col-md-3">
+            <h3 class="display-6 fw-bold text-primary mb-1">100%</h3>
+            <p class="text-muted mb-0 fw-medium">Cá nhân hóa bởi AI</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer th:replace="~{layout/fragments :: footer}"></footer>
+
+  <!-- AI Assistant Drawer Overlay -->
+  <div th:replace="~{layout/fragments :: aiDrawer}"></div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script th:src="@{/js/core/fetch-client.js}"></script>
+  <script th:src="@{/js/core/ai-session.js}"></script>
+  <script th:src="@{/js/core/auth-manager.js}"></script>
+  <script th:src="@{/js/components/toast.js}"></script>
+  <script th:src="@{/js/components/modal.js}"></script>
+  <script th:src="@{/js/components/navbar.js}"></script>
+  <script th:src="@{/js/components/ai-drawer.js}"></script>
+  <script th:src="@{/js/components/skeleton.js}"></script>
+  <script th:src="@{/js/components/destination-card.js}"></script>
+  <script th:src="@{/js/pages/home.js}"></script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi">
+<body>
+
+  <!-- ==========================================
+       1. NAVBAR FRAGMENT
+       ========================================== -->
+  <nav th:fragment="navbar" class="navbar navbar-expand-lg main-navbar py-3">
+    <div class="container">
+      <a class="navbar-brand navbar-brand-logo" href="/">
+        <i class="bi bi-compass-fill fs-3"></i>
+        <span>AITravelPlanner</span>
+      </a>
+
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMainContent" aria-controls="navbarMainContent" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="navbarMainContent">
+        <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-1 fw-medium">
+          <li class="nav-item">
+            <a class="nav-link nav-link-custom" href="/">Trang chủ</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-link-custom" href="/search">Khám phá</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-link-custom" href="/booking">Lên lịch trình AI</a>
+          </li>
+        </ul>
+
+        <div class="d-flex align-items-center gap-3">
+          <button type="button" class="btn btn-outline-secondary rounded-circle p-2 d-flex align-items-center justify-content-center shadow-sm" id="btnToggleAiDrawer" title="Trợ lý AI" aria-label="Mở Trợ lý AI">
+            <i class="bi bi-robot fs-5 text-primary"></i>
+          </button>
+          
+          <div id="userNavContainer" class="d-flex align-items-center">
+            <!-- Dynamic session menu rendered via navbar.js -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ==========================================
+       2. FOOTER FRAGMENT
+       ========================================== -->
+  <footer th:fragment="footer" class="main-footer">
+    <div class="container">
+      <div class="row g-4 mb-4">
+        <div class="col-12 col-md-4">
+          <div class="navbar-brand-logo mb-3">
+            <i class="bi bi-compass-fill fs-3"></i>
+            <span>AITravelPlanner</span>
+          </div>
+          <p class="text-muted small pe-lg-4">
+            Nền tảng du lịch thông minh thế hệ mới kết hợp sức mạnh AI giúp cá nhân hóa từng hành trình của bạn với trải nghiệm sang trọng và cao cấp nhất.
+          </p>
+        </div>
+
+        <div class="col-6 col-md-2">
+          <h4 class="footer-heading">Khám phá</h4>
+          <ul class="footer-links">
+            <li><a href="/search">Điểm đến Hot</a></li>
+            <li><a href="/search?category=Biển">Du lịch Biển</a></li>
+            <li><a href="/search?category=Văn+hóa">Văn hóa & Di sản</a></li>
+            <li><a href="/search?category=Nghỉ+dưỡng">Nghỉ dưỡng 5*</a></li>
+          </ul>
+        </div>
+
+        <div class="col-6 col-md-2">
+          <h4 class="footer-heading">Tính năng AI</h4>
+          <ul class="footer-links">
+            <li><a href="/booking">Tạo lịch trình tự động</a></li>
+            <li><a href="#" onclick="window.AiDrawer?.open(); return false;">Hỏi đáp Trợ lý AI</a></li>
+            <li><a href="/dashboard">Lịch trình đã lưu</a></li>
+          </ul>
+        </div>
+
+        <div class="col-12 col-md-4">
+          <h4 class="footer-heading">Đăng ký nhận tin</h4>
+          <p class="text-muted small mb-3">Nhận các gợi ý hành trình độc quyền và ưu đãi hấp dẫn nhất.</p>
+          <div class="input-group mb-3">
+            <input type="email" class="form-control rounded-start-pill border-end-0 px-3" placeholder="Nhập email của bạn..." aria-label="Email">
+            <button class="btn btn-primary rounded-end-pill px-4" type="button">Đăng ký</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-top pt-4 text-center text-muted small">
+        <p class="mb-0">&copy; 2026 AITravelPlanner Platform. Bảo lưu mọi quyền.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==========================================
+       3. AI DRAWER FRAGMENT
+       ========================================== -->
+  <div th:fragment="aiDrawer" id="aiDrawerOverlay" class="ai-drawer-overlay">
+    <div class="ai-drawer-panel">
+      <div class="p-3 border-bottom d-flex align-items-center justify-content-between bg-light">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-robot fs-4 text-primary"></i>
+          <div>
+            <h3 class="h6 mb-0 fw-bold">Trợ lý Du lịch AI</h3>
+            <span class="text-muted small" style="font-size: 0.75rem;">Luôn sẵn sàng hỗ trợ hành trình</span>
+          </div>
+        </div>
+        <button type="button" class="btn-close" id="btnCloseAiDrawer" aria-label="Đóng Trợ lý AI"></button>
+      </div>
+
+      <div class="ai-chat-messages" id="aiChatMessages">
+        <!-- Messages rendered dynamically via ai-drawer.js -->
+      </div>
+
+      <div class="p-3 border-top bg-white">
+        <div class="input-group">
+          <input type="text" id="aiDrawerInput" class="form-control rounded-start-pill px-3" placeholder="Hỏi AI về điểm đến, budget..." aria-label="Nội dung câu hỏi">
+          <button class="btn btn-primary rounded-end-pill px-4" id="btnSendAiMessage" type="button">
+            <i class="bi bi-send-fill"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
