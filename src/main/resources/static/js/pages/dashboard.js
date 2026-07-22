@@ -28,9 +28,19 @@ class DashboardPage {
     const emailEl = document.getElementById('dashUserEmail');
     const avatarEl = document.getElementById('dashAvatar');
 
-    if (nameEl) nameEl.textContent = user.fullName || 'Người dùng';
+    const displayName = user.fullName || (user.firstName ? `${user.firstName} ${user.lastName}`.trim() : 'Người dùng');
+
+    if (nameEl) nameEl.textContent = displayName;
     if (emailEl) emailEl.innerHTML = `<i class="bi bi-envelope me-1"></i>${user.email || ''}`;
-    if (avatarEl) avatarEl.textContent = (user.fullName || 'U').charAt(0).toUpperCase();
+    
+    if (avatarEl) {
+      const avatarUrl = user.profilePictureUrl || user.avatarUrl;
+      if (avatarUrl) {
+        avatarEl.innerHTML = `<img src="${avatarUrl}" alt="Avatar" class="w-100 h-100 rounded-circle object-fit-cover">`;
+      } else {
+        avatarEl.textContent = (displayName || 'U').charAt(0).toUpperCase();
+      }
+    }
   }
 
   static async loadTrips() {

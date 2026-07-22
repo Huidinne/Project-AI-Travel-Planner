@@ -55,13 +55,63 @@ class AiDrawer {
       return;
     }
 
-    chatContainer.innerHTML = history.map(msg => `
-      <div class="chat-bubble ${msg.sender}">
-        ${msg.text}
-      </div>
-    `).join('');
+    chatContainer.innerHTML = history.map(msg => {
+      if (msg.sender === 'assistant') {
+        try {
+          const cleanText = msg.text.trim();
+          if (cleanText.startsWith('{') && cleanText.endsWith('}')) {
+            const data = JSON.parse(cleanText);
+            
+            let html = '';
+            if (data.greeting) {
+              html += `<p class="mb-2 fw-semibold text-primary"><i class="bi bi-robot me-1"></i>${data.greeting}</p>`;
+            }
+            if (data.message || data.reply) {
+              html += `<p class="mb-2">${data.message || data.reply}</p>`;
+            } else if (data.text) {
+              html += `<p class="mb-2">${data.text}</p>`;
+            } else if (!data.greeting) {
+              html += `<pre class="mb-0 bg-transparent text-wrap" style="font-family: inherit;">${Object.values(data).join('\n')}</pre>`;
+            }
+
+            if (data.suggestions && Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+              html += `<div class="mt-2 pt-2 border-top d-flex flex-wrap gap-1">`;
+              data.suggestions.forEach(sug => {
+                html += `<button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-1 px-2 text-start small chat-suggestion-btn" onclick="AiDrawer.sendSuggestion('${sug.replace(/'/g, "\\'")}')">${sug}</button>`;
+              });
+              html += `</div>`;
+            }
+            
+            return `
+              <div class="chat-bubble ${msg.sender}">
+                ${html}
+              </div>
+            `;
+          }
+        } catch (e) {
+          // If JSON parsing fails, it falls back to standard text rendering
+        }
+      }
+
+      return `
+        <div class="chat-bubble ${msg.sender}">
+          ${msg.text}
+        </div>
+      `;
+    }).join('');
 
     chatContainer.scrollTop = chatContainer.scrollHeight;
+  }
+
+  static sendSuggestion(text) {
+    const inputEl = document.getElementById('aiDrawerInput');
+    if (inputEl) {
+      inputEl.value = text;
+      const sendBtn = document.getElementById('btnSendAiMessage');
+      if (sendBtn) {
+        sendBtn.click();
+      }
+    }
   }
 
   static bindEvents() {

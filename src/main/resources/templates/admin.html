@@ -9,6 +9,18 @@
   <link rel="stylesheet" th:href="@{/css/base.css}">
   <link rel="stylesheet" th:href="@{/css/components.css}">
   <link rel="stylesheet" th:href="@{/css/pages.css}">
+  <style>
+    .admin-card-fixed {
+      min-height: 620px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+    .admin-pagination-container {
+      margin-top: auto;
+      padding-top: 15px;
+    }
+  </style>
 </head>
 <body class="bg-light">
 
@@ -138,11 +150,31 @@
               </div>
             </div>
           </div>
+
+          <!-- Row for Charts -->
+          <div class="row g-4 mt-2">
+            <div class="col-12 col-lg-7">
+              <div class="card border-0 shadow-sm rounded-4 p-4" style="min-height: 410px;">
+                <h3 class="h6 fw-bold mb-3 text-dark"><i class="bi bi-graph-up text-primary me-2"></i>Hành trình được tạo mới (6 tháng qua)</h3>
+                <div style="height: 300px; position: relative;">
+                  <canvas id="tripsTrendChart"></canvas>
+                </div>
+              </div>
+            </div>
+            <div class="col-12 col-lg-5">
+              <div class="card border-0 shadow-sm rounded-4 p-4" style="min-height: 410px;">
+                <h3 class="h6 fw-bold mb-3 text-dark"><i class="bi bi-pie-chart text-success me-2"></i>Phân bố điểm đến theo Danh mục</h3>
+                <div style="height: 300px; position: relative;">
+                  <canvas id="categoriesDistributionChart"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- 2. Users Management Tab -->
         <div class="tab-pane fade" id="adminUsersPane" role="tabpanel">
-          <div class="card border-0 shadow-sm rounded-4 p-4">
+          <div class="card border-0 shadow-sm rounded-4 p-4 admin-card-fixed">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
               <div>
                 <h2 class="h5 fw-bold mb-0">Quản lý Tài khoản Người dùng</h2>
@@ -171,20 +203,27 @@
                 </tbody>
               </table>
             </div>
+            <!-- Users Pagination -->
+            <div id="adminUsersPagination" class="admin-pagination-container d-flex justify-content-center"></div>
           </div>
         </div>
 
         <!-- 3. Destinations Management Tab -->
         <div class="tab-pane fade" id="adminDestinationsPane" role="tabpanel">
-          <div class="card border-0 shadow-sm rounded-4 p-4">
+          <div class="card border-0 shadow-sm rounded-4 p-4 admin-card-fixed">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
               <div>
                 <h2 class="h5 fw-bold mb-0">Quản lý Điểm đến Du lịch</h2>
                 <span class="text-muted small">Danh mục điểm đến và loại bỏ điểm đến vi phạm</span>
               </div>
-              <div class="input-group" style="max-width: 320px;">
-                <input type="text" id="adminDestSearchInput" class="form-control form-control-sm" placeholder="Tìm điểm đến...">
-                <button class="btn btn-outline-secondary btn-sm" id="btnAdminSearchDest" type="button"><i class="bi bi-search"></i></button>
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 fw-bold" id="btnOpenAddDestinationModal">
+                  <i class="bi bi-plus-lg me-1"></i> Thêm Điểm Đến Mới
+                </button>
+                <div class="input-group" style="max-width: 320px;">
+                  <input type="text" id="adminDestSearchInput" class="form-control form-control-sm" placeholder="Tìm điểm đến...">
+                  <button class="btn btn-outline-secondary btn-sm" id="btnAdminSearchDest" type="button"><i class="bi bi-search"></i></button>
+                </div>
               </div>
             </div>
 
@@ -206,12 +245,14 @@
                 </tbody>
               </table>
             </div>
+            <!-- Destinations Pagination -->
+            <div id="adminDestinationsPagination" class="admin-pagination-container d-flex justify-content-center"></div>
           </div>
         </div>
 
         <!-- 4. Categories Management Tab (Full CRUD) -->
         <div class="tab-pane fade" id="adminCategoriesPane" role="tabpanel">
-          <div class="card border-0 shadow-sm rounded-4 p-4">
+          <div class="card border-0 shadow-sm rounded-4 p-4 admin-card-fixed">
             <div class="d-flex align-items-center justify-content-between mb-3">
               <div>
                 <h2 class="h5 fw-bold mb-0">Quản lý Danh mục Du lịch (Categories)</h2>
@@ -238,12 +279,14 @@
                 </tbody>
               </table>
             </div>
+            <!-- Categories Pagination -->
+            <div id="adminCategoriesPagination" class="admin-pagination-container d-flex justify-content-center"></div>
           </div>
         </div>
 
         <!-- 5. Review Moderation Tab -->
         <div class="tab-pane fade" id="adminReviewsPane" role="tabpanel">
-          <div class="card border-0 shadow-sm rounded-4 p-4">
+          <div class="card border-0 shadow-sm rounded-4 p-4 admin-card-fixed">
             <div class="mb-3">
               <h2 class="h5 fw-bold mb-0">Kiểm Duyệt Đánh Giá Du Khách</h2>
               <span class="text-muted small">Loại bỏ các bình luận spam hoặc chứa nội dung vi phạm</span>
@@ -266,6 +309,8 @@
                 </tbody>
               </table>
             </div>
+            <!-- Reviews Pagination -->
+            <div id="adminReviewsPagination" class="admin-pagination-container d-flex justify-content-center"></div>
           </div>
         </div>
 
@@ -338,6 +383,115 @@
     </div>
   </div>
 
+  <!-- Add Destination Modal -->
+  <div class="modal fade" id="addDestinationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content rounded-4 border-0 shadow-lg">
+        <div class="modal-header border-0 pb-0">
+          <h3 class="modal-title h5 fw-bold">Thêm Điểm Đến Mới</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="addDestinationForm">
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="destTitleInput" class="form-label small fw-semibold">Tên điểm đến</label>
+                <input type="text" id="destTitleInput" class="form-control" placeholder="Ví dụ: Vịnh Hạ Long" required>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="destPriceInput" class="form-label small fw-semibold">Giá trung bình (USD)</label>
+                <input type="number" id="destPriceInput" class="form-control" placeholder="Ví dụ: 150" required>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="destCitySelect" class="form-label small fw-semibold">Thành phố</label>
+                <select id="destCitySelect" class="form-select" required>
+                  <!-- Dynamically populated -->
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="destCategorySelect" class="form-label small fw-semibold">Danh mục chính</label>
+                <select id="destCategorySelect" class="form-select" required>
+                  <!-- Dynamically populated -->
+                </select>
+              </div>
+              <div class="col-12">
+                <label for="destImageInput" class="form-label small fw-semibold">Link ảnh bìa (Primary Image URL)</label>
+                <input type="text" id="destImageInput" class="form-control" placeholder="https://images.unsplash.com/...">
+              </div>
+              <div class="col-12">
+                <label for="destShortDescInput" class="form-label small fw-semibold">Mô tả ngắn</label>
+                <textarea id="destShortDescInput" class="form-control" rows="2" maxlength="500" placeholder="Mô tả tóm tắt..." required></textarea>
+              </div>
+              <div class="col-12">
+                <label for="destDetailedDescInput" class="form-label small fw-semibold">Mô tả chi tiết</label>
+                <textarea id="destDetailedDescInput" class="form-control" rows="4" placeholder="Mô tả chi tiết điểm đến..."></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">Tạo Điểm Đến</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Destination Modal -->
+  <div class="modal fade" id="editDestinationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content rounded-4 border-0 shadow-lg">
+        <div class="modal-header border-0 pb-0">
+          <h3 class="modal-title h5 fw-bold">Chỉnh Sửa Điểm Đến</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <form id="editDestinationForm">
+          <input type="hidden" id="editDestId">
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="editDestTitleInput" class="form-label small fw-semibold">Tên điểm đến</label>
+                <input type="text" id="editDestTitleInput" class="form-control" required>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="editDestPriceInput" class="form-label small fw-semibold">Giá trung bình (USD)</label>
+                <input type="number" id="editDestPriceInput" class="form-control" required>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="editDestCitySelect" class="form-label small fw-semibold">Thành phố</label>
+                <select id="editDestCitySelect" class="form-select" required>
+                  <!-- Dynamically populated -->
+                </select>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="editDestCategorySelect" class="form-label small fw-semibold">Danh mục chính</label>
+                <select id="editDestCategorySelect" class="form-select" required>
+                  <!-- Dynamically populated -->
+                </select>
+              </div>
+              <div class="col-12">
+                <label for="editDestImageInput" class="form-label small fw-semibold">Link ảnh bìa (Primary Image URL)</label>
+                <input type="text" id="editDestImageInput" class="form-control">
+              </div>
+              <div class="col-12">
+                <label for="editDestShortDescInput" class="form-label small fw-semibold">Mô tả ngắn</label>
+                <textarea id="editDestShortDescInput" class="form-control" rows="2" maxlength="500" required></textarea>
+              </div>
+              <div class="col-12">
+                <label for="editDestDetailedDescInput" class="form-label small fw-semibold">Mô tả chi tiết</label>
+                <textarea id="editDestDetailedDescInput" class="form-control" rows="4"></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+            <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">Lưu Thay Đổi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Confirm Delete Modal (Dedicated) -->
   <div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm">
@@ -358,6 +512,7 @@
   <!-- Footer -->
   <footer th:replace="~{layout/fragments :: footer}"></footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
   <script th:src="@{/js/core/fetch-client.js}"></script>
   <script th:src="@{/js/core/ai-session.js}"></script>

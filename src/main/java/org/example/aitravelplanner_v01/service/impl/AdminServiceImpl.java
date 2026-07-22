@@ -46,6 +46,7 @@ public class AdminServiceImpl implements AdminService {
     private final ReviewRepository reviewRepository;
     private final ReviewMapper reviewMapper;
     private final StatisticsService statisticsService;
+    private final CityRepository cityRepository;
 
     // ========================
     // User Management
@@ -90,6 +91,12 @@ public class AdminServiceImpl implements AdminService {
     public AdminUserResponse suspendUser(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + userId));
+
+        // Prevent self-suspension
+        String currentUsername = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName();
+        if (user.getEmail().equalsIgnoreCase(currentUsername)) {
+            throw new IllegalArgumentException("Bạn không thể tự khóa tài khoản của chính mình.");
+        }
 
         user.setIsActive(false);
         User savedUser = userRepository.save(user);
@@ -161,6 +168,90 @@ public class AdminServiceImpl implements AdminService {
         Destination destination = destinationRepository.findById(destinationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Destination not found with ID: " + destinationId));
         destinationRepository.delete(destination);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {CacheConfig.CACHE_POPULAR_DESTINATIONS, CacheConfig.CACHE_DESTINATION_DETAILS}, allEntries = true)
+    public DestinationSummaryResponse createDestination(String title, String shortDescription, String detailedDescription, java.math.BigDecimal averagePrice, Long cityId, Long categoryId, String primaryImageUrl) {
+        City city = cityRepository.findById(cityId)
+                .orElseThrow(() -> new ResourceNotFoundException("City not found with ID: " + cityId));
+        Category category = categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with ID: " + categoryId));
+
+        String slug = title.toLowerCase()
+                .replaceAll("[^a-z0-9\\s]", "")
+                .replaceAll("\\s+", "-");
+        if (destinationRepository.existsBySlug(slug)) {
+            slug = slug + "-" + (System.currentTimeMillis() % 1000);
+        }
+
+        Destination destination = Destination.builder()
+                .city(city)
+                .title(title)
+                .slug(slug)
+                .shortDescription(shortDescription)
+                .detailedDescription(detailedDescription)
+                .averagePrice(averagePrice != null ? averagePrice : java.math.BigDecimal.ZERO)
+                .rating(4.8)
+                .reviewCount(1)
+                .isPopular(false)
+                .isFeatured(false)
+                .categories(new HashSet<>(List.of(category)))
+                .images(new java.util.ArrayList<>())
+                .build();
+
+        Destination saved = destinationRepository.save(destination);
+
+        if (primaryImageUrl != null && !primaryImageUrl.isBlank()) {
+            DestinationImage image = DestinationImage.builder()
+                    .destination(saved)
+                    .imageUrl(primaryImageUrl)
+                    .isPrimary(true)
+                    .displayOrder(0)
+                    .caption(title)
+                    .build();
+            saved.getImages().add(image);
+            saved = destinationRepository.save(saved);
+        }
+
+        return destinationMapper.toDestinationSummaryResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {CacheConfig.CACHE_POPULAR_DESTINATIONS, CacheConfig.CACHE_DESTINATION_DETAILS}, allEntries = true)
+    public DestinationSummaryResponse updateDestination(Long id, String title, String shortDescription, String detailedDescription, java.math.BigDecimal averagePrice, Long cityId, Long categoryId, String primaryImageUrl) {
+        Destination destination = destinationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Destination not found with ID: " + id));
+
+        City city = cityRepository.findById(cityId)
+                .orElseThrow(() -> new ResourceNotFoundException("City not found with ID: " + cityId));
+        Category category = categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with ID: " + categoryId));
+
+        destination.setCity(city);
+        destination.setTitle(title);
+        destination.setShortDescription(shortDescription);
+        destination.setDetailedDescription(detailedDescription);
+        destination.setAveragePrice(averagePrice != null ? averagePrice : java.math.BigDecimal.ZERO);
+        destination.getCategories().clear();
+        destination.getCategories().add(category);
+
+        if (primaryImageUrl != null && !primaryImageUrl.isBlank()) {
+            destination.getImages().clear();
+            DestinationImage image = DestinationImage.builder()
+                    .destination(destination)
+                    .imageUrl(primaryImageUrl)
+                    .isPrimary(true)
+                    .displayOrder(0)
+                    .caption(title)
+                    .build();
+            destination.getImages().add(image);
+        }
+
+        Destination saved = destinationRepository.save(destination);
+        return destinationMapper.toDestinationSummaryResponse(saved);
     }
 
     // ========================

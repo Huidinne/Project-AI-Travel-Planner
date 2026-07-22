@@ -29,7 +29,7 @@
           <p class="text-white-50">Đăng nhập để trải nghiệm công nghệ AI lên lịch trình thông minh và quản lý chuyến đi dễ dàng.</p>
         </div>
         <div class="border-top border-white-20 pt-3">
-          <p class="small text-white-75 mb-0"><i class="bi bi-shield-check me-2"></i>Bảo mật thông tin & cam kết quyền riêng tư 100%</p>
+          <p class="small text-white mb-0"><i class="bi bi-shield-check me-2"></i>Bảo mật thông tin & cam kết quyền riêng tư 100%</p>
         </div>
       </div>
 
@@ -53,12 +53,12 @@
             <h2 class="h4 fw-bold mb-1">Mùa du lịch đang chờ đón!</h2>
             <p class="text-muted small mb-4">Vui lòng nhập tài khoản của bạn để tiếp tục.</p>
 
-            <form id="loginForm">
+            <form id="loginForm" novalidate>
               <div class="mb-3">
                 <label for="loginEmail" class="form-label small fw-semibold">Địa chỉ Email</label>
                 <div class="input-group">
                   <span class="input-group-text bg-light border-end-0"><i class="bi bi-envelope text-muted"></i></span>
-                  <input type="email" id="loginEmail" class="form-control border-start-0 ps-0" placeholder="name@example.com" required>
+                  <input type="email" id="loginEmail" class="form-control border-start-0 ps-0" placeholder="name@example.com">
                 </div>
               </div>
 
@@ -66,8 +66,17 @@
                 <label for="loginPassword" class="form-label small fw-semibold">Mật khẩu</label>
                 <div class="input-group">
                   <span class="input-group-text bg-light border-end-0"><i class="bi bi-lock text-muted"></i></span>
-                  <input type="password" id="loginPassword" class="form-control border-start-0 ps-0" placeholder="••••••••" required>
+                  <input type="password" id="loginPassword" class="form-control border-start-0 ps-0" placeholder="••••••••">
                 </div>
+              </div>
+
+              <!-- Remember Me & Forgot Password Links -->
+              <div class="d-flex align-items-center justify-content-between mb-3">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" id="loginRememberMe">
+                  <label class="form-check-label small text-muted cursor-pointer" for="loginRememberMe">Ghi nhớ đăng nhập</label>
+                </div>
+                <a href="javascript:void(0)" id="btnShowForgotPassword" class="small text-primary text-decoration-none fw-semibold">Quên mật khẩu?</a>
               </div>
 
               <button type="submit" class="btn btn-primary w-100 rounded-pill py-2.5 fw-bold shadow-sm mb-3">
@@ -81,25 +90,78 @@
             <h2 class="h4 fw-bold mb-1">Tạo tài khoản mới</h2>
             <p class="text-muted small mb-4">Hoàn toàn miễn phí và chỉ mất chưa đầy 1 phút.</p>
 
-            <form id="registerForm">
+            <form id="registerForm" novalidate>
               <div class="mb-3">
                 <label for="regFullName" class="form-label small fw-semibold">Họ và tên</label>
-                <input type="text" id="regFullName" class="form-control" placeholder="Nguyễn Văn A" required>
+                <input type="text" id="regFullName" class="form-control" placeholder="Nguyễn Văn A">
               </div>
 
               <div class="mb-3">
                 <label for="regEmail" class="form-label small fw-semibold">Địa chỉ Email</label>
-                <input type="email" id="regEmail" class="form-control" placeholder="name@example.com" required>
+                <input type="email" id="regEmail" class="form-control" placeholder="name@example.com">
               </div>
 
               <div class="mb-3">
                 <label for="regPassword" class="form-label small fw-semibold">Mật khẩu</label>
-                <input type="password" id="regPassword" class="form-control" placeholder="••••••••" required minlength="6">
+                <input type="password" id="regPassword" class="form-control" placeholder="••••••••">
               </div>
 
               <button type="submit" class="btn btn-primary w-100 rounded-pill py-2.5 fw-bold shadow-sm mb-3">
                 Tạo Tài Khoản
               </button>
+            </form>
+          </div>
+
+          <!-- Forgot Password Form -->
+          <div class="tab-pane fade" id="forgotPasswordPane" role="tabpanel">
+            <h2 class="h4 fw-bold mb-1">Khôi phục mật khẩu</h2>
+            <p class="text-muted small mb-4">Nhập email của bạn, hệ thống sẽ gửi mã khôi phục mật khẩu qua email.</p>
+
+            <form id="forgotPasswordForm" novalidate>
+              <div class="mb-3">
+                <label for="forgotEmail" class="form-label small fw-semibold">Địa chỉ Email</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light border-end-0"><i class="bi bi-envelope text-muted"></i></span>
+                  <input type="email" id="forgotEmail" class="form-control border-start-0 ps-0" placeholder="name@example.com">
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary w-100 rounded-pill py-2.5 fw-bold shadow-sm mb-3">
+                Gửi Mã Khôi Phục
+              </button>
+
+              <div class="text-center mt-3">
+                <a href="javascript:void(0)" class="btnBackToLogin small text-primary text-decoration-none fw-semibold"><i class="bi bi-arrow-left me-1"></i>Quay lại Đăng nhập</a>
+              </div>
+            </form>
+          </div>
+
+          <!-- Reset Password Form -->
+          <div class="tab-pane fade" id="resetPasswordPane" role="tabpanel">
+            <h2 class="h4 fw-bold mb-1">Đặt lại mật khẩu mới</h2>
+            <p class="text-muted small mb-4">Nhập mã xác thực OTP nhận được từ email và đặt mật khẩu mới.</p>
+
+            <form id="resetPasswordForm" novalidate>
+              <div class="mb-3">
+                <label for="resetToken" class="form-label small fw-semibold">Mã xác thực OTP</label>
+                <input type="text" id="resetToken" class="form-control" placeholder="Nhập mã OTP từ email">
+              </div>
+
+              <div class="mb-3">
+                <label for="resetPassword" class="form-label small fw-semibold">Mật khẩu mới</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light border-end-0"><i class="bi bi-lock text-muted"></i></span>
+                  <input type="password" id="resetPassword" class="form-control border-start-0 ps-0" placeholder="Tối thiểu 8 ký tự">
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary w-100 rounded-pill py-2.5 fw-bold shadow-sm mb-3">
+                Cập Nhật Mật Khẩu
+              </button>
+
+              <div class="text-center mt-3">
+                <a href="javascript:void(0)" class="btnBackToLogin small text-primary text-decoration-none fw-semibold"><i class="bi bi-arrow-left me-1"></i>Quay lại Đăng nhập</a>
+              </div>
             </form>
           </div>
 

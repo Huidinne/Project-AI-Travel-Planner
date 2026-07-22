@@ -124,6 +124,67 @@
             </button>
           </div>
 
+          <!-- Interactive Itinerary Budget Tracker Widget -->
+          <div class="card bg-white border shadow-sm rounded-4 p-4 mb-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+              <div>
+                <h3 class="h6 fw-bold mb-1 text-dark"><i class="bi bi-wallet2 text-primary me-2"></i>Quản lý Ngân sách Hợp trình</h3>
+                <span class="text-muted small">So sánh chi phí dự kiến các hoạt động với ngân sách đề ra</span>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <span class="small text-muted fw-bold">Tổng ngân sách:</span>
+                <span class="badge bg-primary rounded-pill fs-6 px-3" id="budgetLimitBadge">0đ</span>
+              </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="progress rounded-pill mb-2" style="height: 18px; background-color: #f1f3f5;">
+              <div class="progress-bar progress-bar-striped progress-bar-animated" id="budgetProgressBar" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%</div>
+            </div>
+            <div class="d-flex justify-content-between small text-muted mb-4 fw-semibold">
+              <span id="budgetSpentLabel" class="text-dark">Chi tiêu: 0đ</span>
+              <span id="budgetRemainingLabel">Còn lại: 0đ</span>
+            </div>
+
+            <!-- Expense List Table -->
+            <div class="table-responsive rounded-3 border bg-white mb-3">
+              <table class="table table-hover align-middle mb-0" id="budgetExpenseTable">
+                <thead class="table-light">
+                  <tr class="small text-muted fw-bold">
+                    <th>Hạng mục chi tiêu</th>
+                    <th>Danh mục</th>
+                    <th class="text-end">Chi phí dự kiến</th>
+                    <th class="text-end" style="width: 100px;">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <!-- Expense rows rendered dynamically -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Add Custom Expense row -->
+            <div class="row g-2 align-items-center">
+              <div class="col-12 col-sm-4">
+                <input type="text" id="expenseNameInput" class="form-control form-control-sm" placeholder="Tên chi phí (ví dụ: Thuê Grab)">
+              </div>
+              <div class="col-6 col-sm-3">
+                <select id="expenseCategorySelect" class="form-select form-select-sm">
+                  <option value="Di chuyển">Di chuyển</option>
+                  <option value="Lưu trú">Lưu trú</option>
+                  <option value="Ăn uống">Ăn uống</option>
+                  <option value="Vui chơi">Vui chơi / Khác</option>
+                </select>
+              </div>
+              <div class="col-6 col-sm-3">
+                <input type="number" id="expenseAmountInput" class="form-control form-control-sm" placeholder="Số tiền (VND)">
+              </div>
+              <div class="col-12 col-sm-2 text-end">
+                <button type="button" id="btnAddExpenseAction" class="btn btn-primary btn-sm rounded-pill w-100 fw-bold"><i class="bi bi-plus-lg me-1"></i>Thêm</button>
+              </div>
+            </div>
+          </div>
+
           <div id="itineraryDaysContainer">
             <!-- Timeline days rendered dynamically -->
           </div>
@@ -133,6 +194,37 @@
             <button type="button" class="btn btn-success rounded-pill px-5 py-3 fw-bold shadow-sm" id="btnConfirmBookingFinal">
               <i class="bi bi-check-circle-fill me-1"></i> Xác Nhận Lưu Chuyến Đi
             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Edit Expense Modal -->
+      <div class="modal fade" id="editExpenseModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+          <div class="modal-content rounded-4 border-0 shadow-lg p-4">
+            <h3 class="modal-title h6 fw-bold mb-3 text-dark"><i class="bi bi-pencil-square text-primary me-2"></i>Chỉnh sửa Chi phí</h3>
+            <input type="hidden" id="editExpenseIndex">
+            <div class="mb-3">
+              <label for="editExpenseNameInput" class="form-label small fw-semibold">Tên chi phí</label>
+              <input type="text" id="editExpenseNameInput" class="form-control form-control-sm" required>
+            </div>
+            <div class="mb-3">
+              <label for="editExpenseCategorySelect" class="form-label small fw-semibold">Danh mục</label>
+              <select id="editExpenseCategorySelect" class="form-select form-select-sm">
+                <option value="Di chuyển">Di chuyển</option>
+                <option value="Lưu trú">Lưu trú</option>
+                <option value="Ăn uống">Ăn uống</option>
+                <option value="Vui chơi">Vui chơi / Khác</option>
+              </select>
+            </div>
+            <div class="mb-4">
+              <label for="editExpenseAmountInput" class="form-label small fw-semibold">Số tiền (VND)</label>
+              <input type="number" id="editExpenseAmountInput" class="form-control form-control-sm" required>
+            </div>
+            <div class="d-flex justify-content-end gap-2">
+              <button type="button" class="btn btn-light btn-sm rounded-pill px-3" data-bs-dismiss="modal">Hủy</button>
+              <button type="button" id="btnSaveExpenseEdit" class="btn btn-primary btn-sm rounded-pill px-3 fw-bold">Lưu lại</button>
+            </div>
           </div>
         </div>
       </div>

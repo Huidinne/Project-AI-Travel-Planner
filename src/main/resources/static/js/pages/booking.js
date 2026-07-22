@@ -1,6 +1,7 @@
 /**
  * Booking Page Logic Controller
  * Manages the multi-step AI travel planning wizard & communicates with POST /api/v1/trips.
+ * Integrates an interactive itinerary budget manager with dynamic progress indicators.
  */
 document.addEventListener('DOMContentLoaded', () => {
   BookingPage.init();
@@ -19,6 +20,7 @@ class BookingPage {
   };
 
   static currentItinerary = null;
+  static budgetExpenses = []; // Holds items for interactive budget manager
 
   static async init() {
     BookingPage.prefillFromSession();
@@ -76,7 +78,7 @@ class BookingPage {
       BookingPage.wizardData.tripId = data.id;
       BookingPage.wizardData.destination = data.title ? data.title.replace('Chuyến đi ', '') : 'Việt Nam';
       BookingPage.wizardData.days = data.totalDays || 3;
-      BookingPage.wizardData.budget = data.totalBudget || data.budget?.totalBudget || 5000000;
+      BookingPage.wizardData.budget = data.budget?.totalBudget || data.totalBudget || 5000000;
 
       // Show step 3
       BookingPage.showStep(3);
@@ -91,7 +93,6 @@ class BookingPage {
       if (saveBtn) {
         saveBtn.textContent = 'Trở lại Dashboard';
         saveBtn.classList.replace('btn-primary', 'btn-secondary');
-        // Unbind and redirect
         saveBtn.replaceWith(saveBtn.cloneNode(true));
         const newSaveBtn = document.getElementById('btnConfirmBookingFinal');
         if (newSaveBtn) {
@@ -117,7 +118,6 @@ class BookingPage {
       days.sort((a, b) => (a.dayIndex || 0) - (b.dayIndex || 0));
 
       if (days.length === 0 || days.every(d => !d.activities || d.activities.length === 0)) {
-        // If there are no activities in the DB, show dynamic itinerary draft
         BookingPage.renderCuratedItinerary(BookingPage.wizardData.destination, BookingPage.wizardData.days, 0, container);
       } else {
         days.forEach(day => {
@@ -143,6 +143,22 @@ class BookingPage {
         });
         container.innerHTML = daysHtml;
       }
+
+      // Cache loaded itinerary to sync budget tracker
+      BookingPage.currentItinerary = {
+        days: days.map(day => ({
+          dayIndex: day.dayIndex,
+          title: day.title,
+          activities: (day.activities || []).map(act => ({
+            title: act.destination?.title || act.customTitle || 'Khám phá địa điểm',
+            startTime: act.startTime || '09:00',
+            endTime: act.endTime || '10:30',
+            notes: act.notes || ''
+          }))
+        }))
+      };
+
+      BookingPage.initBudgetTracker();
     } catch (e) {
       console.warn('Failed to load saved trip:', e);
       ToastManager.show('Không thể tải lịch trình chuyến đi.', 'error');
@@ -154,7 +170,6 @@ class BookingPage {
     const hasParams = urlParams.has('prompt') || urlParams.has('destinationId') || urlParams.has('destination') || urlParams.has('id');
 
     if (!hasParams) {
-      // Clear stale session on a fresh creation
       if (window.AiSession) {
         AiSession.clearSession();
       }
@@ -172,9 +187,35 @@ class BookingPage {
     if (daysInput && session.days) daysInput.value = session.days;
 
     const budgetInput = document.getElementById('bookingBudgetInput');
-    if (budgetInput && session.budget) budgetInput.value = session.budget;
+    if (budgetInput) {
+      if (session.budget) {
+        budgetInput.value = session.budget;
+      } else if (AuthManager.isLoggedIn()) {
+        const user = AuthManager.getUser();
+        const localPrefs = JSON.parse(localStorage.getItem(`aitp_user_preferences_${user.id}`) || '{}');
+        if (localPrefs.defaultBudget) {
+          budgetInput.value = localPrefs.defaultBudget;
+        }
+      }
+    }
 
-    // Set default start date to tomorrow
+    if (AuthManager.isLoggedIn()) {
+      const user = AuthManager.getUser();
+      const localPrefs = JSON.parse(localStorage.getItem(`aitp_user_preferences_${user.id}`) || '{}');
+      if (localPrefs.beach) {
+        const cb = document.getElementById('pref1');
+        if (cb) cb.checked = true;
+      }
+      if (localPrefs.culinary) {
+        const cb = document.getElementById('pref2');
+        if (cb) cb.checked = true;
+      }
+      if (localPrefs.culture) {
+        const cb = document.getElementById('pref3');
+        if (cb) cb.checked = true;
+      }
+    }
+
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     const startDateInput = document.getElementById('bookingStartDate');
@@ -197,7 +238,7 @@ class BookingPage {
       BookingPage.showStep(1);
     });
 
-    // Step 2 Submit (Generate AI Itinerary)
+    // Step 2 Submit
     document.getElementById('bookingStep2Form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       BookingPage.wizardData.budget = Number(document.getElementById('bookingBudgetInput')?.value || 5000000);
@@ -208,7 +249,6 @@ class BookingPage {
       });
       BookingPage.wizardData.preferences = prefs;
 
-      // Update AiSession
       AiSession.updateSession({
         destination: BookingPage.wizardData.destination,
         days: BookingPage.wizardData.days,
@@ -224,7 +264,7 @@ class BookingPage {
       BookingPage.showStep(2);
     });
 
-    // Step 3 Regenerate Alternative Option ("Đổi phương án")
+    // Step 3 Regenerate
     document.getElementById('btnRegenerateAi')?.addEventListener('click', async () => {
       BookingPage.wizardData.variantIndex = (BookingPage.wizardData.variantIndex + 1) % 3;
 
@@ -243,7 +283,32 @@ class BookingPage {
       ToastManager.show(`Đã tạo phương án lịch trình mới (Phương án ${String.fromCharCode(65 + BookingPage.wizardData.variantIndex)})!`, 'info');
     });
 
-    // Final Booking Confirm (Save Trip & Associated Activities)
+    // Add Manual Expense Item Action
+    document.getElementById('btnAddExpenseAction')?.addEventListener('click', () => {
+      BookingPage.addExpense();
+    });
+
+    // Save Expense Edit Action
+    document.getElementById('btnSaveExpenseEdit')?.addEventListener('click', () => {
+      const idx = Number(document.getElementById('editExpenseIndex').value);
+      const name = document.getElementById('editExpenseNameInput').value.trim();
+      const category = document.getElementById('editExpenseCategorySelect').value;
+      const amount = Number(document.getElementById('editExpenseAmountInput').value || 0);
+
+      if (!name || amount <= 0) {
+        ToastManager.show('Vui lòng nhập đầy đủ tên chi phí và số tiền lớn hơn 0.', 'warning');
+        return;
+      }
+
+      if (BookingPage.budgetExpenses[idx]) {
+        BookingPage.budgetExpenses[idx] = { name, category, amount };
+        BookingPage.renderBudgetWidget();
+        ModalManager.close('editExpenseModal');
+        ToastManager.show('Đã cập nhật chi phí thành công!', 'success');
+      }
+    });
+
+    // Final Booking Confirm
     document.getElementById('btnConfirmBookingFinal')?.addEventListener('click', async () => {
       if (!AuthManager.isLoggedIn()) {
         ToastManager.show('Vui lòng đăng nhập để hoàn tất lưu chuyến đi.', 'warning');
@@ -275,7 +340,7 @@ class BookingPage {
         const tripData = created?.data || created;
         BookingPage.wizardData.tripId = tripData?.id ?? null;
 
-        // Auto-persist activities in the database so traveler verification passes successfully!
+        // Persist activities with updated costs from our budget tracking widget!
         if (tripData && tripData.tripDays && tripData.tripDays.length > 0 && BookingPage.currentItinerary) {
           const dbDays = [...tripData.tripDays];
           dbDays.sort((a, b) => (a.dayIndex || 0) - (b.dayIndex || 0));
@@ -291,24 +356,27 @@ class BookingPage {
             for (let idx = 0; idx < activities.length; idx++) {
               const act = activities[idx];
               
-              // Helper to align time formatting (HH:mm:ss)
+              // Find matching cost from the budgetExpenses tracker by name
+              const matchedExpense = BookingPage.budgetExpenses.find(exp => exp.name === act.title);
+              const actualCost = matchedExpense ? matchedExpense.amount : 150000;
+
               const cleanTime = (t) => {
                 if (!t) return "09:00:00";
                 const clean = t.trim().substring(0, 5);
                 return clean.length === 5 ? `${clean}:00` : "09:00:00";
               };
 
-              const startT = cleanTime(act.startTime || act.timeOfDay?.split(' - ')[0]);
-              const endT = cleanTime(act.endTime || act.timeOfDay?.split(' - ')[1]);
+              const startT = cleanTime(act.startTime || "09:00");
+              const endT = cleanTime(act.endTime || "10:30");
 
               const actPayload = {
                 tripDayId: dbDay.id,
                 destinationId: BookingPage.wizardData.destinationId || null,
-                customTitle: act.title || act.activityName || "Khám phá địa điểm",
+                customTitle: act.title || "Khám phá địa điểm",
                 startTime: startT,
                 endTime: endT,
-                estimatedCost: act.estimatedCost || 0,
-                notes: act.notes || act.location || "",
+                estimatedCost: actualCost,
+                notes: act.notes || "",
                 sequenceOrder: idx + 1
               };
 
@@ -337,7 +405,6 @@ class BookingPage {
     document.getElementById('step2Card')?.classList.toggle('d-none', stepNum !== 2);
     document.getElementById('step3Card')?.classList.toggle('d-none', stepNum !== 3);
 
-    // Update Header Stepper Badges
     [1, 2, 3].forEach(n => {
       const header = document.getElementById(`step${n}Header`);
       if (header) {
@@ -369,7 +436,6 @@ class BookingPage {
     const container = document.getElementById('itineraryDaysContainer');
     if (!container) return;
 
-    // Show live loader
     container.innerHTML = `
       <div class="text-center py-5">
         <div class="spinner-border text-primary" role="status"></div>
@@ -411,21 +477,19 @@ class BookingPage {
           });
         });
         container.innerHTML = liveHtml;
+        BookingPage.initBudgetTracker();
         return;
       }
       throw new Error('Empty AI response');
     } catch (err) {
       console.warn('Live AI itinerary draft failed, falling back to curated local data:', err);
-      // Fallback to static catalog options
       BookingPage.renderCuratedItinerary(dest, days, variant, container);
     }
   }
 
   static renderCuratedItinerary(dest, days, variant, container) {
-    // Custom database of structured options per destination to guarantee high quality outputs
     const itineraryOptions = {
       'Đà Nẵng': [
-        // Option A
         [
           { title: 'Khởi hành & Check-in', activities: [
               { timeOfDay: '08:30', activityName: 'Đón bình minh & Thưởng thức Bún chả cá Ông Chợ', location: 'Đà Nẵng' },
@@ -446,7 +510,6 @@ class BookingPage {
               { timeOfDay: '18:00', activityName: 'Check-out & Kết thúc chuyến đi tuyệt vời', location: 'Sân bay' }
             ]}
         ],
-        // Option B
         [
           { title: 'Dạo phố & Thưởng thức ẩm thực', activities: [
               { timeOfDay: '09:00', activityName: 'Check-in khách sạn & Thưởng thức cà phê cốt dừa', location: 'Đà Nẵng' },
@@ -466,7 +529,6 @@ class BookingPage {
               { timeOfDay: '14:00', activityName: 'Check-out & Di chuyển ra sân bay', location: 'Sân bay' }
             ]}
         ],
-        // Option C
         [
           { title: 'Khởi động nhẹ nhàng', activities: [
               { timeOfDay: '09:00', activityName: 'Ăn sáng phở khô Gia Lai tại Đà Nẵng', location: 'Đà Nẵng' },
@@ -488,7 +550,6 @@ class BookingPage {
         ]
       ],
       'Paris': [
-        // Option A
         [
           { title: 'Welcome to Paris & River Cruise', activities: [
               { timeOfDay: '09:00', activityName: 'Arrive in Paris, check-in to boutique hotel', location: 'Paris' },
@@ -512,7 +573,6 @@ class BookingPage {
       ]
     };
 
-    // Generic Fallback builder that yields chronologically sound results for any days and inputs
     const getGenericItinerary = (destName, numDays, optIndex) => {
       const generated = [];
       for (let d = 1; d <= numDays; d++) {
@@ -564,7 +624,6 @@ class BookingPage {
       return generated;
     };
 
-    // Determine target catalog
     let chosenItinerary = [];
     const normalizedDest = dest.replace('Eiffel Tower & Seine Cruise', 'Paris');
 
@@ -575,7 +634,6 @@ class BookingPage {
       chosenItinerary = getGenericItinerary(dest, days, variant);
     }
 
-    // Cache to currentItinerary for database auto-persisting
     BookingPage.currentItinerary = {
       days: chosenItinerary.map((dayData, idx) => ({
         dayIndex: idx + 1,
@@ -601,6 +659,147 @@ class BookingPage {
     }
 
     container.innerHTML = daysHtml;
+    BookingPage.initBudgetTracker();
+  }
+
+  // Budget Tracker Core Logic
+  static initBudgetTracker() {
+    const budgetLimit = BookingPage.wizardData.budget || 5000000;
+    const badge = document.getElementById('budgetLimitBadge');
+    if (badge) badge.textContent = Number(budgetLimit).toLocaleString('vi-VN') + 'đ';
+
+    const parsedExpenses = [];
+    if (BookingPage.currentItinerary && BookingPage.currentItinerary.days) {
+      BookingPage.currentItinerary.days.forEach(day => {
+        const acts = day.activities || [];
+        acts.forEach(act => {
+          const title = act.title || act.activityName || 'Hoạt động du lịch';
+          const titleLower = title.toLowerCase();
+          
+          let category = 'Vui chơi';
+          let amount = 150000; 
+
+          if (titleLower.includes('khách sạn') || titleLower.includes('resort') || titleLower.includes('homestay') || titleLower.includes('nhận phòng') || titleLower.includes('check-in')) {
+            category = 'Lưu trú';
+            amount = 950000;
+          } else if (titleLower.includes('ăn') || titleLower.includes('thưởng thức') || titleLower.includes('cà phê') || titleLower.includes('tiệc') || titleLower.includes('bún') || titleLower.includes('lẩu') || titleLower.includes('mỳ')) {
+            category = 'Ăn uống';
+            amount = 120000;
+          } else if (titleLower.includes('taxi') || titleLower.includes('thuê') || titleLower.includes('xe') || titleLower.includes('đón') || titleLower.includes('khởi hành') || titleLower.includes('chuyến bay')) {
+            category = 'Di chuyển';
+            amount = 200000;
+          }
+
+          parsedExpenses.push({
+            name: title,
+            category: category,
+            amount: amount
+          });
+        });
+      });
+    }
+
+    BookingPage.budgetExpenses = parsedExpenses;
+    BookingPage.renderBudgetWidget();
+  }
+
+  static renderBudgetWidget() {
+    const tbody = document.querySelector('#budgetExpenseTable tbody');
+    if (!tbody) return;
+
+    const budgetLimit = BookingPage.wizardData.budget || 5000000;
+    let totalSpent = 0;
+
+    tbody.innerHTML = BookingPage.budgetExpenses.map((exp, idx) => {
+      totalSpent += exp.amount;
+      return `
+        <tr>
+          <td class="fw-semibold small text-dark">${exp.name}</td>
+          <td><span class="badge bg-secondary-subtle text-secondary small">${exp.category}</span></td>
+          <td class="text-end fw-bold text-primary small">${Number(exp.amount).toLocaleString('vi-VN')}đ</td>
+          <td class="text-end">
+            <button type="button" class="btn btn-link text-primary p-0 border-0 me-2" onclick="BookingPage.openEditExpenseModal(${idx})" title="Sửa chi phí">
+              <i class="bi bi-pencil-square"></i>
+            </button>
+            <button type="button" class="btn btn-link text-danger p-0 border-0" onclick="BookingPage.deleteExpense(${idx})" title="Xóa chi phí">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    const progressPercent = Math.min(100, Math.round((totalSpent / budgetLimit) * 100));
+    const progressBar = document.getElementById('budgetProgressBar');
+    if (progressBar) {
+      progressBar.style.width = `${progressPercent}%`;
+      progressBar.textContent = `${progressPercent}%`;
+      progressBar.setAttribute('aria-valuenow', progressPercent);
+
+      progressBar.className = 'progress-bar progress-bar-striped progress-bar-animated';
+      if (totalSpent > budgetLimit) {
+        progressBar.classList.add('bg-danger');
+      } else if (totalSpent >= budgetLimit * 0.8) {
+        progressBar.classList.add('bg-warning');
+      } else {
+        progressBar.classList.add('bg-success');
+      }
+    }
+
+    const spentLabel = document.getElementById('budgetSpentLabel');
+    if (spentLabel) spentLabel.innerHTML = `Chi tiêu: <span class="fw-bold ${totalSpent > budgetLimit ? 'text-danger' : 'text-success'}">${Number(totalSpent).toLocaleString('vi-VN')}đ</span>`;
+
+    const remainingLabel = document.getElementById('budgetRemainingLabel');
+    if (remainingLabel) {
+      const remaining = budgetLimit - totalSpent;
+      if (remaining >= 0) {
+        remainingLabel.textContent = `Còn lại: ${Number(remaining).toLocaleString('vi-VN')}đ`;
+        remainingLabel.className = 'text-success small fw-semibold';
+      } else {
+        remainingLabel.textContent = `Vượt hạn mức: ${Number(Math.abs(remaining)).toLocaleString('vi-VN')}đ ⚠️`;
+        remainingLabel.className = 'text-danger small fw-bold';
+      }
+    }
+  }
+
+  static addExpense() {
+    const nameInput = document.getElementById('expenseNameInput');
+    const catInput = document.getElementById('expenseCategorySelect');
+    const amountInput = document.getElementById('expenseAmountInput');
+
+    const name = nameInput?.value?.trim();
+    const category = catInput?.value;
+    const amount = Number(amountInput?.value || 0);
+
+    if (!name || amount <= 0) {
+      ToastManager.show('Vui lòng nhập đầy đủ tên chi phí và số tiền lớn hơn 0.', 'warning');
+      return;
+    }
+
+    BookingPage.budgetExpenses.push({ name, category, amount });
+    BookingPage.renderBudgetWidget();
+
+    if (nameInput) nameInput.value = '';
+    if (amountInput) amountInput.value = '';
+    ToastManager.show('Đã thêm chi phí thành công!', 'success');
+  }
+
+  static deleteExpense(idx) {
+    BookingPage.budgetExpenses.splice(idx, 1);
+    BookingPage.renderBudgetWidget();
+    ToastManager.show('Đã xóa chi phí thành công.', 'info');
+  }
+
+  static openEditExpenseModal(idx) {
+    const exp = BookingPage.budgetExpenses[idx];
+    if (!exp) return;
+
+    document.getElementById('editExpenseIndex').value = idx;
+    document.getElementById('editExpenseNameInput').value = exp.name;
+    document.getElementById('editExpenseCategorySelect').value = exp.category;
+    document.getElementById('editExpenseAmountInput').value = exp.amount;
+
+    ModalManager.open('editExpenseModal');
   }
 }
 

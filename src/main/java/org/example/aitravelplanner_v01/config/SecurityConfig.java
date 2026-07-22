@@ -32,14 +32,6 @@ public class SecurityConfig {
     }
 
     /**
-     * Password encoder
-     */
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
-
-    /**
      * Authentication manager
      */
     @Bean
@@ -97,6 +89,7 @@ public class SecurityConfig {
                                 "/css/**",
                                 "/js/**",
                                 "/images/**",
+                                "/uploads/**",
                                 "/webjars/**",
                                 "/favicon.ico"
                         ).permitAll()

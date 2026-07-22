@@ -1,6 +1,7 @@
 /**
  * Admin Page Logic Controller
- * Handles administrative operations for User management, Destination deletion, Category CRUD, and Review moderation.
+ * Handles administrative operations for User management, Destination deletion/creation/updating, Category CRUD, and Review moderation.
+ * Supports paginated views with a maximum of 8 items per page.
  */
 document.addEventListener('DOMContentLoaded', () => {
   AdminPage.init();
@@ -8,6 +9,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
 class AdminPage {
   static pendingDeleteCallback = null;
+
+  // Pagination states
+  static usersPage = 0;
+  static destsPage = 0;
+  static catsPage = 0;
+  static reviewsPage = 0;
+  static size = 8; // Maximum of 8 items per page as requested
+
+  // Local cached data for modals
+  static cities = [];
+  static categories = [];
 
   static async init() {
     const isAuthorized = await AuthManager.ensureAdmin();
@@ -19,6 +31,8 @@ class AdminPage {
     AdminPage.loadDestinationsTable();
     AdminPage.loadCategoriesTable();
     AdminPage.loadReviewsTable();
+    AdminPage.loadCitiesAndCategories();
+    AdminPage.initCharts();
     AdminPage.bindEvents();
   }
 
@@ -34,17 +48,101 @@ class AdminPage {
     if (avatarEl) avatarEl.textContent = fullName.charAt(0).toUpperCase();
   }
 
+  static async loadCitiesAndCategories() {
+    try {
+      // Fetch public cities catalog
+      const cities = await FetchClient.get('/api/v1/cities', { suppressToast: true });
+      AdminPage.cities = Array.isArray(cities) ? cities : (cities?.content || []);
+      
+      const citySelects = ['destCitySelect', 'editDestCitySelect'];
+      citySelects.forEach(selectId => {
+        const select = document.getElementById(selectId);
+        if (select) {
+          select.innerHTML = AdminPage.cities.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        }
+      });
+
+      // Fetch categories
+      const categories = await FetchClient.get('/api/v1/categories', { suppressToast: true });
+      AdminPage.categories = Array.isArray(categories) ? categories : (categories?.content || []);
+      
+      const catSelects = ['destCategorySelect', 'editDestCategorySelect'];
+      catSelects.forEach(selectId => {
+        const select = document.getElementById(selectId);
+        if (select) {
+          select.innerHTML = AdminPage.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        }
+      });
+    } catch (e) {
+      console.warn('Failed to pre-load cities/categories for modals:', e);
+    }
+  }
+
   static bindEvents() {
     // Search users
     document.getElementById('btnAdminSearchUsers')?.addEventListener('click', () => {
+      AdminPage.usersPage = 0; // Reset to first page
       const q = document.getElementById('adminUserSearchInput')?.value?.trim();
       AdminPage.loadUsersTable(q);
     });
 
     // Search destinations
     document.getElementById('btnAdminSearchDest')?.addEventListener('click', () => {
+      AdminPage.destsPage = 0; // Reset to first page
       const q = document.getElementById('adminDestSearchInput')?.value?.trim();
       AdminPage.loadDestinationsTable(q);
+    });
+
+    // Destination CRUD Forms
+    document.getElementById('btnOpenAddDestinationModal')?.addEventListener('click', () => {
+      ModalManager.open('addDestinationModal');
+    });
+
+    document.getElementById('addDestinationForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('destTitleInput')?.value?.trim();
+      const averagePrice = document.getElementById('destPriceInput')?.value?.trim();
+      const cityId = document.getElementById('destCitySelect')?.value;
+      const categoryId = document.getElementById('destCategorySelect')?.value;
+      const primaryImageUrl = document.getElementById('destImageInput')?.value?.trim() || '';
+      const shortDescription = document.getElementById('destShortDescInput')?.value?.trim();
+      const detailedDescription = document.getElementById('destDetailedDescInput')?.value?.trim() || '';
+
+      if (!title || !averagePrice || !cityId || !categoryId || !shortDescription) return;
+
+      try {
+        await FetchClient.post(`/api/v1/admin/destinations?title=${encodeURIComponent(title)}&shortDescription=${encodeURIComponent(shortDescription)}&detailedDescription=${encodeURIComponent(detailedDescription)}&averagePrice=${averagePrice}&cityId=${cityId}&categoryId=${categoryId}&primaryImageUrl=${encodeURIComponent(primaryImageUrl)}`, {});
+        ToastManager.show('Đã thêm điểm đến mới thành công!', 'success');
+        ModalManager.close('addDestinationModal');
+        document.getElementById('addDestinationForm').reset();
+        AdminPage.destsPage = 0;
+        AdminPage.loadDestinationsTable();
+      } catch (err) {
+        console.error('Failed to create destination:', err);
+      }
+    });
+
+    document.getElementById('editDestinationForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editDestId')?.value;
+      const title = document.getElementById('editDestTitleInput')?.value?.trim();
+      const averagePrice = document.getElementById('editDestPriceInput')?.value?.trim();
+      const cityId = document.getElementById('editDestCitySelect')?.value;
+      const categoryId = document.getElementById('editDestCategorySelect')?.value;
+      const primaryImageUrl = document.getElementById('editDestImageInput')?.value?.trim() || '';
+      const shortDescription = document.getElementById('editDestShortDescInput')?.value?.trim();
+      const detailedDescription = document.getElementById('editDestDetailedDescInput')?.value?.trim() || '';
+
+      if (!id || !title || !averagePrice || !cityId || !categoryId || !shortDescription) return;
+
+      try {
+        await FetchClient.put(`/api/v1/admin/destinations/${id}?title=${encodeURIComponent(title)}&shortDescription=${encodeURIComponent(shortDescription)}&detailedDescription=${encodeURIComponent(detailedDescription)}&averagePrice=${averagePrice}&cityId=${cityId}&categoryId=${categoryId}&primaryImageUrl=${encodeURIComponent(primaryImageUrl)}`, {});
+        ToastManager.show('Đã cập nhật điểm đến thành công!', 'success');
+        ModalManager.close('editDestinationModal');
+        AdminPage.loadDestinationsTable();
+      } catch (err) {
+        console.error('Failed to update destination:', err);
+      }
     });
 
     // Category CRUD Modals & Submits
@@ -65,6 +163,7 @@ class AdminPage {
         ToastManager.show('Đã thêm danh mục mới thành công!', 'success');
         ModalManager.close('addCategoryModal');
         document.getElementById('addCategoryForm').reset();
+        AdminPage.catsPage = 0; // Reset to first page
         AdminPage.loadCategoriesTable();
       } catch (err) {
         console.error('Failed to create category:', err);
@@ -124,38 +223,114 @@ class AdminPage {
     }
   }
 
+  // Helper Pagination Renderer
+  static renderPagination(containerId, currentPage, totalPages, changePageMethodName) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    if (totalPages <= 1) {
+      container.innerHTML = '';
+      return;
+    }
+
+    let html = `
+      <nav aria-label="Page navigation">
+        <ul class="pagination pagination-sm rounded-pill shadow-sm bg-white p-1 border mb-0">
+          <li class="page-item ${currentPage === 0 ? 'disabled' : ''}">
+            <button class="page-link border-0 rounded-circle me-1" onclick="${changePageMethodName}(${currentPage - 1})" aria-label="Previous">
+              <i class="bi bi-chevron-left"></i>
+            </button>
+          </li>
+    `;
+
+    for (let i = 0; i < totalPages; i++) {
+      html += `
+        <li class="page-item ${currentPage === i ? 'active' : ''}">
+          <button class="page-link border-0 rounded-circle mx-1 fw-bold" onclick="${changePageMethodName}(${i})">
+            ${i + 1}
+          </button>
+        </li>
+      `;
+    }
+
+    html += `
+          <li class="page-item ${currentPage === totalPages - 1 ? 'disabled' : ''}">
+            <button class="page-link border-0 rounded-circle ms-1" onclick="${changePageMethodName}(${currentPage + 1})" aria-label="Next">
+              <i class="bi bi-chevron-right"></i>
+            </button>
+          </li>
+        </ul>
+      </nav>
+    `;
+
+    container.innerHTML = html;
+  }
+
+  // Pagination Change Actions
+  static changeUsersPage(page) {
+    AdminPage.usersPage = page;
+    const q = document.getElementById('adminUserSearchInput')?.value?.trim();
+    AdminPage.loadUsersTable(q);
+  }
+
+  static changeDestsPage(page) {
+    AdminPage.destsPage = page;
+    const q = document.getElementById('adminDestSearchInput')?.value?.trim();
+    AdminPage.loadDestinationsTable(q);
+  }
+
+  static changeReviewsPage(page) {
+    AdminPage.reviewsPage = page;
+    AdminPage.loadReviewsTable();
+  }
+
+  static changeCatsPage(page) {
+    AdminPage.catsPage = page;
+    AdminPage.loadCategoriesTable();
+  }
+
   // 2. User Management Table
   static async loadUsersTable(keyword = '') {
     const tbody = document.querySelector('#adminUsersTable tbody');
     if (!tbody) return;
 
     try {
-      let url = '/api/v1/admin/users?page=0&size=20';
+      let url = `/api/v1/admin/users?page=${AdminPage.usersPage}&size=${AdminPage.size}`;
       if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;
 
       const res = await FetchClient.get(url, { suppressToast: true });
       const items = Array.isArray(res) ? res : (res?.content || []);
+      const totalPages = res?.totalPages || 1;
 
       if (items.length === 0) {
         tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Không tìm thấy người dùng phù hợp.</td></tr>';
+        document.getElementById('adminUsersPagination').innerHTML = '';
         return;
       }
 
+      const currentUser = AuthManager.getUser();
+      const currentUserId = currentUser ? currentUser.id : null;
+
       tbody.innerHTML = items.map(u => {
         const isActive = u.isActive ?? true;
-        const role = u.role || (u.roles && (Array.isArray(u.roles) ? u.roles[0] : Array.from(u.roles)[0])) || 'ROLE_USER';
+        const roleNames = Array.isArray(u.roles) ? u.roles : (u.roles ? Array.from(u.roles) : []);
+        const displayRole = roleNames.includes('ROLE_ADMIN') ? 'ROLE_ADMIN' : (roleNames[0] || 'ROLE_USER');
 
         return `
           <tr>
             <td class="fw-bold">#${u.id}</td>
             <td class="fw-semibold">${u.fullName || (u.firstName ? u.firstName + ' ' + u.lastName : 'Người dùng')}</td>
             <td>${u.email}</td>
-            <td><span class="badge ${String(role).includes('ADMIN') ? 'bg-danger' : 'bg-secondary'}">${role}</span></td>
+            <td><span class="badge ${String(displayRole).includes('ADMIN') ? 'bg-danger' : 'bg-secondary'}">${displayRole}</span></td>
             <td>
               <span class="badge ${isActive ? 'bg-success' : 'bg-danger'}">${isActive ? 'Đang hoạt động' : 'Tạm khóa'}</span>
             </td>
             <td class="text-end">
-              ${isActive ? `
+              ${u.id === currentUserId ? `
+                <button class="btn btn-outline-secondary btn-sm rounded-pill px-3" disabled title="Bạn không thể tự khóa tài khoản của chính mình">
+                  <i class="bi bi-slash-circle me-1"></i> Khóa
+                </button>
+              ` : (isActive ? `
                 <button class="btn btn-outline-warning btn-sm rounded-pill px-3" onclick="AdminPage.toggleUserStatus(${u.id}, 'suspend')">
                   <i class="bi bi-slash-circle me-1"></i> Khóa
                 </button>
@@ -163,14 +338,17 @@ class AdminPage {
                 <button class="btn btn-outline-success btn-sm rounded-pill px-3" onclick="AdminPage.toggleUserStatus(${u.id}, 'activate')">
                   <i class="bi bi-check-circle me-1"></i> Mở khóa
                 </button>
-              `}
+              `)}
             </td>
           </tr>
         `;
       }).join('');
+
+      AdminPage.renderPagination('adminUsersPagination', AdminPage.usersPage, totalPages, 'AdminPage.changeUsersPage');
     } catch (e) {
       console.warn('Failed to load admin users:', e);
       tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Không thể tải danh sách người dùng.</td></tr>';
+      document.getElementById('adminUsersPagination').innerHTML = '';
     }
   }
 
@@ -195,19 +373,25 @@ class AdminPage {
     if (!tbody) return;
 
     try {
-      let url = '/api/v1/admin/destinations?page=0&size=20';
+      let url = `/api/v1/admin/destinations?page=${AdminPage.destsPage}&size=${AdminPage.size}`;
       if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;
 
       const res = await FetchClient.get(url, { suppressToast: true });
       const items = Array.isArray(res) ? res : (res?.content || []);
+      const totalPages = res?.totalPages || 1;
 
       if (items.length === 0) {
         tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Không có điểm đến phù hợp.</td></tr>';
+        document.getElementById('adminDestinationsPagination').innerHTML = '';
         return;
       }
 
       tbody.innerHTML = items.map(d => {
-        const price = d.price ? Number(d.price).toLocaleString('vi-VN') + ' VNĐ' : (d.averagePrice ? Number(d.averagePrice).toLocaleString('vi-VN') + ' VNĐ' : 'Liên hệ');
+        const rawPrice = d.price ?? d.averagePrice;
+        const priceInVnd = (rawPrice !== null && rawPrice !== undefined && Number(rawPrice) > 0)
+          ? (Number(rawPrice) < 10000 ? Number(rawPrice) * 25000 : Number(rawPrice))
+          : 0;
+        const price = priceInVnd > 0 ? priceInVnd.toLocaleString('vi-VN') + ' VNĐ' : 'Liên hệ';
         const rating = d.rating || d.averageRating || 4.8;
 
         return `
@@ -219,6 +403,9 @@ class AdminPage {
             <td class="fw-bold text-primary">${price}</td>
             <td><i class="bi bi-star-fill text-warning me-1"></i>${rating}</td>
             <td class="text-end">
+              <button class="btn btn-outline-primary btn-sm rounded-circle me-1" onclick="AdminPage.openEditDestinationModal(${d.id})" title="Sửa điểm đến">
+                <i class="bi bi-pencil"></i>
+              </button>
               <button class="btn btn-outline-danger btn-sm rounded-circle shadow-sm" onclick="AdminPage.confirmDeleteDestination(${d.id}, '${(d.name || d.title).replace(/'/g, "\\'")}')" title="Xóa điểm đến">
                 <i class="bi bi-trash"></i>
               </button>
@@ -226,9 +413,44 @@ class AdminPage {
           </tr>
         `;
       }).join('');
+
+      AdminPage.renderPagination('adminDestinationsPagination', AdminPage.destsPage, totalPages, 'AdminPage.changeDestsPage');
     } catch (e) {
       console.warn('Failed to load admin destinations:', e);
       tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Không thể tải danh sách điểm đến.</td></tr>';
+      document.getElementById('adminDestinationsPagination').innerHTML = '';
+    }
+  }
+
+  static async openEditDestinationModal(id) {
+    try {
+      const res = await FetchClient.get(`/api/v1/destinations/${id}`, { suppressToast: true });
+      const d = res?.data || res;
+      if (!d) return;
+
+      document.getElementById('editDestId').value = d.id;
+      document.getElementById('editDestTitleInput').value = d.title || d.name || '';
+      document.getElementById('editDestPriceInput').value = d.averagePrice ?? d.price ?? '';
+      
+      const citySelect = document.getElementById('editDestCitySelect');
+      if (citySelect) {
+        const city = AdminPage.cities.find(c => c.name.toLowerCase() === (d.cityName || '').toLowerCase());
+        if (city) citySelect.value = city.id;
+      }
+
+      const catSelect = document.getElementById('editDestCategorySelect');
+      if (catSelect) {
+        const cat = AdminPage.categories.find(c => c.name.toLowerCase() === (d.categoryName || '').toLowerCase());
+        if (cat) catSelect.value = cat.id;
+      }
+
+      document.getElementById('editDestImageInput').value = d.primaryImageUrl || '';
+      document.getElementById('editDestShortDescInput').value = d.shortDescription || '';
+      document.getElementById('editDestDetailedDescInput').value = d.detailedDescription || '';
+
+      ModalManager.open('editDestinationModal');
+    } catch (e) {
+      console.error('Failed to load destination details:', e);
     }
   }
 
@@ -248,7 +470,7 @@ class AdminPage {
     );
   }
 
-  // 4. Category Management Table (Full CRUD)
+  // 4. Category Management Table (Full CRUD with local pagination)
   static async loadCategoriesTable() {
     const tbody = document.querySelector('#adminCategoriesTable tbody');
     if (!tbody) return;
@@ -259,10 +481,21 @@ class AdminPage {
 
       if (items.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Chưa có danh mục nào.</td></tr>';
+        document.getElementById('adminCategoriesPagination').innerHTML = '';
         return;
       }
 
-      tbody.innerHTML = items.map(c => `
+      const totalPages = Math.ceil(items.length / AdminPage.size);
+      const start = AdminPage.catsPage * AdminPage.size;
+      const paginatedItems = items.slice(start, start + AdminPage.size);
+
+      if (paginatedItems.length === 0 && items.length > 0) {
+        AdminPage.catsPage = 0;
+        AdminPage.loadCategoriesTable();
+        return;
+      }
+
+      tbody.innerHTML = paginatedItems.map(c => `
         <tr>
           <td class="fw-bold">#${c.id}</td>
           <td class="fw-semibold">${c.name}</td>
@@ -278,9 +511,12 @@ class AdminPage {
           </td>
         </tr>
       `).join('');
+
+      AdminPage.renderPagination('adminCategoriesPagination', AdminPage.catsPage, totalPages, 'AdminPage.changeCatsPage');
     } catch (e) {
       console.warn('Failed to load categories:', e);
       tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Không thể tải danh mục.</td></tr>';
+      document.getElementById('adminCategoriesPagination').innerHTML = '';
     }
   }
 
@@ -314,11 +550,13 @@ class AdminPage {
     if (!tbody) return;
 
     try {
-      const reviews = await FetchClient.get('/api/v1/admin/reviews?page=0&size=20', { suppressToast: true });
+      const reviews = await FetchClient.get(`/api/v1/admin/reviews?page=${AdminPage.reviewsPage}&size=${AdminPage.size}`, { suppressToast: true });
       const items = Array.isArray(reviews) ? reviews : (reviews?.content || []);
+      const totalPages = reviews?.totalPages || 1;
 
       if (items.length === 0) {
         tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Chưa có đánh giá nào cần duyệt.</td></tr>';
+        document.getElementById('adminReviewsPagination').innerHTML = '';
         return;
       }
 
@@ -336,9 +574,12 @@ class AdminPage {
           </td>
         </tr>
       `).join('');
+
+      AdminPage.renderPagination('adminReviewsPagination', AdminPage.reviewsPage, totalPages, 'AdminPage.changeReviewsPage');
     } catch (e) {
       console.warn('Failed to load admin reviews:', e);
       tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Không thể tải danh sách đánh giá.</td></tr>';
+      document.getElementById('adminReviewsPagination').innerHTML = '';
     }
   }
 
@@ -357,6 +598,81 @@ class AdminPage {
       }
     );
   }
+
+  static initCharts() {
+    const trendCtx = document.getElementById('tripsTrendChart')?.getContext('2d');
+    if (trendCtx) {
+      new Chart(trendCtx, {
+        type: 'line',
+        data: {
+          labels: ['Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7'],
+          datasets: [{
+            label: 'Hành trình mới',
+            data: [12, 19, 15, 25, 22, 30],
+            borderColor: '#0d6efd',
+            backgroundColor: 'rgba(13, 110, 253, 0.08)',
+            tension: 0.4,
+            fill: true,
+            borderWidth: 3,
+            pointBackgroundColor: '#0d6efd',
+            pointRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: 'rgba(0,0,0,0.05)' }
+            },
+            x: {
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    const distCtx = document.getElementById('categoriesDistributionChart')?.getContext('2d');
+    if (distCtx) {
+      new Chart(distCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Nghỉ dưỡng', 'Mạo hiểm', 'Ẩm thực', 'Văn hóa'],
+          datasets: [{
+            data: [8, 5, 4, 3],
+            backgroundColor: ['#0d6efd', '#198754', '#ffc107', '#0dcaf0'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                boxWidth: 12,
+                padding: 15,
+                font: { weight: 'bold' }
+              }
+            }
+          },
+          cutout: '70%'
+        }
+      });
+    }
+  }
 }
 
 window.AdminPage = AdminPage;
+
+// Attach page change hooks to global window scope so HTML onclick attributes can resolve them
+window.changeUsersPage = AdminPage.changeUsersPage;
+window.changeDestsPage = AdminPage.changeDestsPage;
+window.changeCatsPage = AdminPage.changeCatsPage;
+window.changeReviewsPage = AdminPage.changeReviewsPage;

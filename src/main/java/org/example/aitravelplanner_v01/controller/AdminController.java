@@ -100,6 +100,37 @@ public class AdminController {
         return ApiResponse.success(null, "Destination deleted successfully", "/api/v1/admin/destinations/" + destinationId);
     }
 
+    @PostMapping("/destinations")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Create a destination", description = "Creates a new tourist destination")
+    public ApiResponse<DestinationSummaryResponse> createDestination(
+            @RequestParam String title,
+            @RequestParam String shortDescription,
+            @RequestParam(required = false) String detailedDescription,
+            @RequestParam java.math.BigDecimal averagePrice,
+            @RequestParam Long cityId,
+            @RequestParam Long categoryId,
+            @RequestParam(required = false) String primaryImageUrl) {
+        DestinationSummaryResponse dest = adminService.createDestination(title, shortDescription, detailedDescription, averagePrice, cityId, categoryId, primaryImageUrl);
+        return ApiResponse.success(dest, "Destination created successfully", "/api/v1/admin/destinations");
+    }
+
+    @PutMapping("/destinations/{destinationId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Update a destination", description = "Updates an existing destination")
+    public ApiResponse<DestinationSummaryResponse> updateDestination(
+            @PathVariable Long destinationId,
+            @RequestParam String title,
+            @RequestParam String shortDescription,
+            @RequestParam(required = false) String detailedDescription,
+            @RequestParam java.math.BigDecimal averagePrice,
+            @RequestParam Long cityId,
+            @RequestParam Long categoryId,
+            @RequestParam(required = false) String primaryImageUrl) {
+        DestinationSummaryResponse dest = adminService.updateDestination(destinationId, title, shortDescription, detailedDescription, averagePrice, cityId, categoryId, primaryImageUrl);
+        return ApiResponse.success(dest, "Destination updated successfully", "/api/v1/admin/destinations/" + destinationId);
+    }
+
     // ========================================
     // Category Management
     // ========================================

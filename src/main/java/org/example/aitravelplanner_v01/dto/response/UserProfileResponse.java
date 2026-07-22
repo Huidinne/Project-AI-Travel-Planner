@@ -1,19 +1,11 @@
 package org.example.aitravelplanner_v01.dto.response;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * Data Transfer Object representing a user's profile information.
+ * Data Transfer Object representing a user's complete profile information.
  * Implemented as an immutable Java record.
- *
- * @param id                the user's unique database identifier
- * @param email             the user's email address
- * @param firstName         the user's first name
- * @param lastName          the user's last name
- * @param phoneNumber       the user's phone number
- * @param profilePictureUrl the user's profile picture URL
- * @param lastLoginAt       the timestamp of the user's last successful login
- * @param role              the role name assigned to the user
  */
 public record UserProfileResponse(
         Long id,
@@ -23,5 +15,12 @@ public record UserProfileResponse(
         String phoneNumber,
         String profilePictureUrl,
         LocalDateTime lastLoginAt,
-        String role
+        String role,
+        String gender,
+        LocalDate dateOfBirth,
+        String timezone,
+        String address,
+        String bio,
+        String preferredLanguage,
+        String preferredCurrency
 ) {}

@@ -13,6 +13,7 @@ import org.example.aitravelplanner_v01.repository.RefreshTokenRepository;
 import org.example.aitravelplanner_v01.repository.RoleRepository;
 import org.example.aitravelplanner_v01.repository.UserRepository;
 import org.example.aitravelplanner_v01.security.JwtTokenProvider;
+import org.example.aitravelplanner_v01.service.EmailService;
 import org.example.aitravelplanner_v01.service.AuthService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -40,6 +41,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final UserMapper userMapper;
+    private final EmailService emailService;
 
     @Value("${app.jwt.expiration-ms:900000}")
     private long jwtExpirationMs;
@@ -49,14 +51,6 @@ public class AuthServiceImpl implements AuthService {
 
     /**
      * Constructs the authentication service implementation using constructor injection.
-     *
-     * @param userRepository               the user repository
-     * @param roleRepository               the role repository
-     * @param refreshTokenRepository       the refresh token repository
-     * @param passwordResetTokenRepository the password reset token repository
-     * @param passwordEncoder              the password encoder
-     * @param jwtTokenProvider             the JWT provider
-     * @param userMapper                   the user mapper MapStruct wrapper
      */
     public AuthServiceImpl(
             UserRepository userRepository,
@@ -65,7 +59,8 @@ public class AuthServiceImpl implements AuthService {
             PasswordResetTokenRepository passwordResetTokenRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenProvider jwtTokenProvider,
-            UserMapper userMapper) {
+            UserMapper userMapper,
+            EmailService emailService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.refreshTokenRepository = refreshTokenRepository;
@@ -73,6 +68,7 @@ public class AuthServiceImpl implements AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.userMapper = userMapper;
+        this.emailService = emailService;
     }
 
     @Override
@@ -148,7 +144,8 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findByEmail(request.email())
                 .orElseThrow(() -> new ResourceNotFoundException("No account registered with email: " + request.email()));
 
-        String token = UUID.randomUUID().toString();
+        // Generate a 6-digit numeric OTP code
+        String token = String.format("%06d", new java.util.Random().nextInt(1000000));
         PasswordResetToken passwordResetToken = PasswordResetToken.builder()
                 .token(token)
                 .expiryDate(Instant.now().plus(15, ChronoUnit.MINUTES))
@@ -157,6 +154,10 @@ public class AuthServiceImpl implements AuthService {
                 .build();
 
         passwordResetTokenRepository.save(passwordResetToken);
+
+        // Send OTP email asynchronously
+        String fullName = (user.getFirstName() != null ? user.getFirstName() + " " + user.getLastName() : "User").trim();
+        emailService.sendForgotPasswordEmail(user.getEmail(), fullName, token);
     }
 
     @Override

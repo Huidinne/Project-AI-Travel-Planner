@@ -17,16 +17,18 @@ class FetchClient {
   /**
    * Stores JWT token in localStorage AND synchronizes to cookie for view navigations.
    * @param {string} token 
+   * @param {boolean} rememberMe
    */
-  static setToken(token) {
+  static setToken(token, rememberMe = false) {
     if (!token) {
       localStorage.removeItem(FetchClient.TOKEN_KEY);
       document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict';
       return;
     }
     localStorage.setItem(FetchClient.TOKEN_KEY, token);
-    // Sync to cookie for Spring Security JwtAuthenticationFilter HTML page navigations
-    document.cookie = `token=${token}; path=/; max-age=86400; SameSite=Strict`;
+    // Sync to cookie: 30 days if rememberMe is true, else 1 day (86400 seconds)
+    const maxAge = rememberMe ? 2592000 : 86400;
+    document.cookie = `token=${token}; path=/; max-age=${maxAge}; SameSite=Strict`;
   }
 
   /**
@@ -58,14 +60,20 @@ class FetchClient {
         // Token expired or invalid -> clear session and notify
         FetchClient.setToken(null);
         localStorage.removeItem(FetchClient.USER_KEY);
-        if (window.ToastManager) {
+        
+        const isAuthRequest = url.includes('/api/v1/auth/login') || url.includes('/api/v1/auth/register');
+        if (window.ToastManager && !isAuthRequest) {
           window.ToastManager.show('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 'warning');
         }
+
+        const apiResponse = await response.json().catch(() => null);
+        const errorMsg = apiResponse?.data?.message || apiResponse?.message || 'Unauthorized';
+
         // Redirect to auth page if accessing protected route
         if (window.location.pathname === '/dashboard' || window.location.pathname === '/booking' || window.location.pathname === '/admin') {
           window.location.href = '/login';
         }
-        throw new Error('Unauthorized');
+        throw new Error(errorMsg);
       }
 
       const apiResponse = await response.json().catch(() => null);

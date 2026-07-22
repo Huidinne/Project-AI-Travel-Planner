@@ -81,6 +81,16 @@ public interface AdminService {
      */
     void deleteDestination(Long destinationId);
 
+    /**
+     * Creates a new destination.
+     */
+    DestinationSummaryResponse createDestination(String title, String shortDescription, String detailedDescription, java.math.BigDecimal averagePrice, Long cityId, Long categoryId, String primaryImageUrl);
+
+    /**
+     * Updates an existing destination.
+     */
+    DestinationSummaryResponse updateDestination(Long id, String title, String shortDescription, String detailedDescription, java.math.BigDecimal averagePrice, Long cityId, Long categoryId, String primaryImageUrl);
+
     // ========================
     // Category Management
     // ========================

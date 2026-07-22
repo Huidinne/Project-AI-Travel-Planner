@@ -51,7 +51,7 @@ public class EmailServiceImpl implements EmailService {
             context.setVariable("verificationUrl", verificationUrl);
 
             String htmlContent = emailTemplateEngine.process("email_verification", context);
-            sendHtmlEmail(toEmail, "Verify your email address - Holiday Project", htmlContent);
+            sendHtmlEmail(toEmail, "Xác minh tài khoản - AI Travel Planner", htmlContent);
             log.info("Verification email sent successfully to {}", toEmail);
         } catch (Exception ex) {
             log.error("Failed to send verification email to {}", toEmail, ex);
@@ -67,7 +67,7 @@ public class EmailServiceImpl implements EmailService {
             context.setVariable("resetUrl", resetUrl);
 
             String htmlContent = emailTemplateEngine.process("forgot_password", context);
-            sendHtmlEmail(toEmail, "Reset your password - Holiday Project", htmlContent);
+            sendHtmlEmail(toEmail, "Khôi phục mật khẩu - AI Travel Planner", htmlContent);
             log.info("Password reset email sent successfully to {}", toEmail);
         } catch (Exception ex) {
             log.error("Failed to send password reset email to {}", toEmail, ex);
@@ -78,7 +78,11 @@ public class EmailServiceImpl implements EmailService {
         MimeMessage mimeMessage = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED, StandardCharsets.UTF_8.name());
 
-        helper.setFrom(fromEmail);
+        try {
+            helper.setFrom(fromEmail, "AI Travel Planner");
+        } catch (java.io.UnsupportedEncodingException e) {
+            helper.setFrom(fromEmail);
+        }
         helper.setTo(toEmail);
         helper.setSubject(subject);
         helper.setText(htmlContent, true);
