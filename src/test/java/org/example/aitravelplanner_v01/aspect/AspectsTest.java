@@ -6,6 +6,10 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.example.aitravelplanner_v01.dto.request.LoginRequest;
+import org.example.aitravelplanner_v01.dto.request.ResetPasswordRequest;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -40,6 +44,34 @@ class AspectsTest {
         when(joinPoint.getArgs()).thenReturn(new Object[]{"john_doe", "secret123"});
 
         assertDoesNotThrow(() -> loggingAspect.logControllerBefore(joinPoint));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("LoggingAspect should mask sensitive fields inside request records")
+    void logControllerBefore_ShouldMaskSensitiveFieldsInsideRequestRecords(CapturedOutput output) {
+        when(joinPoint.getSignature()).thenReturn(methodSignature);
+        when(methodSignature.toShortString()).thenReturn("AuthController.login(..)");
+        when(methodSignature.getParameterNames()).thenReturn(new String[]{"request", "reset", "other"});
+        when(joinPoint.getArgs()).thenReturn(new Object[]{
+                new LoginRequest("john@example.com", "Sample,Pass]1"),
+                new ResetPasswordRequest("654321", "Another=Pass2"),
+                new Object() {
+                    @Override
+                    public String toString() {
+                        return "passwordHash=hidden-hash";
+                    }
+                }
+        });
+
+        loggingAspect.logControllerBefore(joinPoint);
+
+        assertTrue(output.getOut().contains("LoginRequest[email=john@example.com, password=******]"));
+        assertTrue(output.getOut().contains("ResetPasswordRequest[token=******, newPassword=******]"));
+        assertFalse(output.getOut().contains("Pass]1"));
+        assertFalse(output.getOut().contains("654321"));
+        assertFalse(output.getOut().contains("Pass2"));
+        assertFalse(output.getOut().contains("hidden-hash"));
     }
 
     @Test
