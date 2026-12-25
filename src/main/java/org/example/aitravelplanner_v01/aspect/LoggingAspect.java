@@ -12,8 +12,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.lang.reflect.RecordComponent;
+import java.time.temporal.Temporal;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -24,6 +28,8 @@ import java.util.stream.Collectors;
 @Component
 @Slf4j
 public class LoggingAspect {
+
+    private static final String MASK = "******";
 
     private static final Set<String> SENSITIVE_KEYWORDS = Set.of(
             "password", "oldpassword", "newpassword", "token", "secret", "accesstoken", "refreshtoken", "creditcard"
@@ -109,23 +115,51 @@ public class LoggingAspect {
         String[] paramNames = signature.getParameterNames();
 
         if (paramNames == null) {
-            return Arrays.stream(args).map(Object::toString).collect(Collectors.joining(", ", "[", "]"));
+            return Arrays.stream(args).map(this::describeValue).collect(Collectors.joining(", ", "[", "]"));
         }
 
         StringBuilder sb = new StringBuilder("[");
         for (int i = 0; i < args.length; i++) {
             if (i > 0) sb.append(", ");
-            String name = paramNames[i];
-            Object value = args[i];
-
-            if (isSensitiveParam(name)) {
-                sb.append(name).append("=******");
-            } else {
-                sb.append(name).append("=").append(value != null ? value.toString() : "null");
-            }
+            sb.append(describeNamedValue(paramNames[i], args[i]));
         }
         sb.append("]");
         return sb.toString();
+    }
+
+    private String describeNamedValue(String name, Object value) {
+        return name + "=" + (isSensitiveParam(name) ? MASK : describeValue(value));
+    }
+
+    /**
+     * Describes a value for logging. Request DTOs are records, so their components are masked one by one.
+     * Any other complex object is logged by type only, because its toString() may expose sensitive fields.
+     */
+    private String describeValue(Object value) {
+        if (value == null) {
+            return "null";
+        }
+        if (value instanceof Record) {
+            return Arrays.stream(value.getClass().getRecordComponents())
+                    .map(component -> describeNamedValue(component.getName(), readComponent(component, value)))
+                    .collect(Collectors.joining(", ", value.getClass().getSimpleName() + "[", "]"));
+        }
+        if (value instanceof Collection<?> items) {
+            return items.stream().map(this::describeValue).collect(Collectors.joining(", ", "[", "]"));
+        }
+        if (value instanceof CharSequence || value instanceof Number || value instanceof Boolean
+                || value instanceof Enum<?> || value instanceof UUID || value instanceof Temporal) {
+            return value.toString();
+        }
+        return "<" + value.getClass().getSimpleName() + ">";
+    }
+
+    private Object readComponent(RecordComponent component, Object target) {
+        try {
+            return component.getAccessor().invoke(target);
+        } catch (ReflectiveOperationException ex) {
+            return "<unreadable>";
+        }
     }
 
     private boolean isSensitiveParam(String name) {

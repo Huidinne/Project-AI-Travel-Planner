@@ -18,7 +18,7 @@ public class CustomAsyncExceptionHandler implements AsyncUncaughtExceptionHandle
                 method.getDeclaringClass().getSimpleName(), method.getName());
         log.error("Exception Message: {}", throwable.getMessage());
         for (int i = 0; i < params.length; i++) {
-            log.error(" Parameter [{}]: {}", i, params[i]);
+            log.error(" Parameter [{}] type: {}", i, params[i] != null ? params[i].getClass().getSimpleName() : "null");
         }
         log.error("Stack trace: ", throwable);
     }
